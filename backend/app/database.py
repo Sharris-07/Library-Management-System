@@ -61,7 +61,7 @@ COLLECTION_VALIDATORS = {
         "value": {}, "updated_by": {"bsonType": "objectId"},
         "version": {"bsonType": ["int", "long"], "minimum": 1},
         "updated_at": {"bsonType": "date"}
-    }}}}
+    }}}
 }
 
 INDEX_DEFINITIONS = [
