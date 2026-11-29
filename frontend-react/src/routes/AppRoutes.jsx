@@ -11,6 +11,7 @@ import StudentDashboard from "../Pages/student/StudentDashboard";
 import Catalogue from "../Pages/student/catalogue";
 import History from "../Pages/student/History";
 import Fines from "../Pages/student/Fines";
+import StudentReservations from "../Pages/student/Reservations";
 import LibrarianDashboard from "../Pages/Librarian/LibrarianDashboard";
 import ManageBooks from "../Pages/Librarian/ManageBooks";
 import IssueReturn from "../Pages/Librarian/IssueReturn";
@@ -42,6 +43,11 @@ const STUDENT_PAGES = [
     path: ROUTES.STUDENT_FINES,
     title: "Fines and Due Dates",
     element: <Fines />,
+  },
+  {
+    path: ROUTES.STUDENT_RESERVATIONS,
+    title: "My Reservations",
+    element: <StudentReservations />,
   },
 ];
 
