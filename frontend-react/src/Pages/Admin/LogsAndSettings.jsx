@@ -57,6 +57,9 @@ function LogsAndSettings({ initialTab = "logs" }) {
   });
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
 
   useEffect(() => {
     if (tab !== "logs") return undefined;
@@ -84,6 +87,21 @@ function LogsAndSettings({ initialTab = "logs" }) {
     );
   }, [logs, query, actionFilter]);
 
+  useEffect(() => {
+    if (tab !== "settings") return undefined;
+    let active = true;
+    setSettingsLoading(true);
+    setSettingsError("");
+    api.get("/system-settings")
+      .then((response) => {
+        if (!active) return;
+        const values = response.data.settings;
+        setSettings({ loanDays: String(values.loan_period_days), finePerDay: (values.fine_daily_rate_cents / 100).toFixed(2), maxLoans: String(BORROW_POLICY.MAX_ACTIVE_LOANS) });
+      })
+      .catch((requestError) => { if (active) setSettingsError(requestError.response?.data?.error || "System settings could not be loaded."); })
+      .finally(() => { if (active) setSettingsLoading(false); });
+    return () => { active = false; };
+  }, [tab]);
   const handleChange = (event) => {
     const { name, value } = event.target;
     setSettings((previous) => ({ ...previous, [name]: value }));
@@ -91,14 +109,23 @@ function LogsAndSettings({ initialTab = "logs" }) {
     setSaved(false);
   };
 
-  const handleSave = (event) => {
+  const handleSave = async (event) => {
     event.preventDefault();
     const found = {};
-    if (!(Number(settings.loanDays) >= 1)) found.loanDays = "Enter at least one day.";
-    if (!(Number(settings.finePerDay) >= 0)) found.finePerDay = "Enter zero or a positive amount.";
-    if (!(Number(settings.maxLoans) >= 1)) found.maxLoans = "Enter at least one book.";
-    setErrors(found);
-    setSaved(Object.keys(found).length === 0);
+    const loanDays = Number(settings.loanDays);
+    const finePerDay = Number(settings.finePerDay);
+    if (!Number.isInteger(loanDays) || loanDays < 1 || loanDays > 90) found.loanDays = "Enter a whole number from 1 to 90.";
+    if (!Number.isFinite(finePerDay) || finePerDay < 0 || finePerDay > 100) found.finePerDay = "Enter an amount from €0.00 to €100.00.";
+    setErrors(found); setSaved(false); setSettingsError("");
+    if (Object.keys(found).length) return;
+    setSaving(true);
+    try {
+      const response = await api.put("/system-settings", { loan_period_days: loanDays, fine_daily_rate_cents: Math.round(finePerDay * 100) });
+      setSettings((previous) => ({ ...previous, loanDays: String(response.data.settings.loan_period_days), finePerDay: (response.data.settings.fine_daily_rate_cents / 100).toFixed(2) }));
+      setSaved(true);
+    } catch (requestError) {
+      setSettingsError(requestError.response?.data?.error || "System settings could not be saved.");
+    } finally { setSaving(false); }
   };
 
   const tabClass = (name) =>
@@ -149,9 +176,11 @@ function LogsAndSettings({ initialTab = "logs" }) {
       ) : (
         <form onSubmit={handleSave} noValidate className="card max-w-2xl space-y-4">
           <h2 className="text-xl font-semibold">Borrowing Policy</h2>
+          {settingsError && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{settingsError}</div>}
+          {settingsLoading ? <Loader message="Loading saved policy settings..." /> : <>
           <Input label="Loan period (days)" name="loanDays" type="number" min="1" value={settings.loanDays} onChange={handleChange} error={errors.loanDays} helperText="Number of days a book may be kept." />
-          <Input label="Fine per overdue day" name="finePerDay" type="number" min="0" step="0.5" value={settings.finePerDay} onChange={handleChange} error={errors.finePerDay} helperText="Amount charged for each day a book is late." />
-          <Input label="Maximum active loans per member" name="maxLoans" type="number" min="1" value={settings.maxLoans} onChange={handleChange} error={errors.maxLoans} helperText="Books one member may hold at the same time." />
+          <Input label="Fine per overdue day" name="finePerDay" type="number" min="0" step="0.01" value={settings.finePerDay} onChange={handleChange} error={errors.finePerDay} helperText="Amount charged for each day a book is late." />
+          <p className="rounded-lg bg-caramel/10 px-3 py-2 text-xs text-taupe">The maximum active-loan limit remains fixed at {BORROW_POLICY.MAX_ACTIVE_LOANS} books. Loan duration and daily fine rate are stored in the database and applied to new transactions.</p>
 
           {saved && (
             <p className="rounded-lg border border-green-300 bg-green-100 px-3 py-2 text-sm text-green-800">
@@ -159,7 +188,8 @@ function LogsAndSettings({ initialTab = "logs" }) {
             </p>
           )}
 
-          <Button type="submit" variant="gold" size="lg">Save Settings</Button>
+          <Button type="submit" variant="gold" size="lg" disabled={saving || settingsLoading} loading={saving}>Save Settings</Button>
+          </>}
         </form>
       )}
     </div>
