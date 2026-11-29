@@ -34,6 +34,14 @@ class CatalogueRepository:
         document["_id"] = result.inserted_id
         return document
 
+    def update_book(self, book_id, updates):
+        try:
+            oid = ObjectId(book_id)
+        except (InvalidId, TypeError):
+            return None
+        self.books.update_one({"_id": oid}, {"$set": updates})
+        return self.books.find_one({"_id": oid})
+
     def list_copies(self, book_id):
         return list(self.copies.find({"book_id": ObjectId(book_id)}).sort("accession_number", ASCENDING))
 
