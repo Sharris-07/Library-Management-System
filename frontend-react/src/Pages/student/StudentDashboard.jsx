@@ -44,8 +44,8 @@ function StudentDashboard() {
   const outstanding = fines.reduce((sum, fine) => sum + Number(fine.outstanding_amount_cents || 0), 0);
   const rows = activeLoans.slice(0, 5).map((loan) => ({
     id: loan.id,
-    title: "Book copy",
-    copy: loan.copy_id ? loan.copy_id.slice(-8) : "—",
+    title: loan.book_title || "Book copy",
+    copy: loan.accession_number || (loan.copy_id ? loan.copy_id.slice(-8) : "—"),
     borrowed: formatDate(loan.borrowed_at),
     due: formatDate(loan.due_at),
     status: isOverdue(loan) ? "overdue" : "active",
@@ -91,7 +91,7 @@ function StudentDashboard() {
               <Link to={ROUTES.STUDENT_HISTORY} className="text-sm font-semibold text-brass-dark hover:text-cocoa">View full history</Link>
             </div>
             <Table columns={columns} data={rows} emptyMessage="You currently have no books checked out." />
-            <p className="mt-2 text-xs text-taupe">The backend currently provides copy references rather than book titles for loan records.</p>
+            <p className="mt-2 text-xs text-taupe">Book titles and accession numbers are loaded from the associated catalogue records.</p>
           </section>
         </>
       )}
