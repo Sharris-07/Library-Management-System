@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
@@ -90,13 +90,13 @@ function ReceptionDashboard() {
     }
   };
 
-  const columns = useMemo(() => [
+  const columns = [
     { key: "member", header: "Student", render: (row) => <div><p className="font-medium">{row.member?.full_name || "Member record unavailable"}</p><p className="text-xs text-taupe">{row.member?.email || row.user_id}</p></div> },
     { key: "student_id", header: "Student ID", render: (row) => row.member?.student_id || "—" },
     { key: "booked_at", header: "Booked At", render: (row) => formatDate(row.booked_at) },
     { key: "status", header: "Attendance", render: (row) => <Badge status={row.status.toLowerCase()}>{row.status.replaceAll("_", " ")}</Badge> },
     { key: "actions", header: "Actions", render: (row) => row.status === "CONFIRMED" ? <div className="flex flex-wrap gap-2"><button type="button" disabled={busyId === row.id} onClick={() => handleAttendance(row, "check-in")} className="rounded-md bg-cocoa px-3 py-1.5 text-xs font-medium text-gold-light disabled:opacity-50">Check in</button><button type="button" disabled={busyId === row.id} onClick={() => handleAttendance(row, "no-show")} className="rounded-md border border-brass/50 px-3 py-1.5 text-xs font-medium text-cocoa disabled:opacity-50">No-show</button></div> : "—" },
-  ], [busyId, selectedSlotId]);
+  ];
 
   return (
     <div className="space-y-6">
