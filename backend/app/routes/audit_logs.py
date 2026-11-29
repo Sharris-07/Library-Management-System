@@ -47,7 +47,7 @@ def list_audit_logs():
                 return jsonify({"error": "actor_user_id must be a valid user ID."}), 400
 
         cursor = mongo.db["activity_logs"].find(query).sort("occurred_at", -1)
-        logs = [_serialize_log(item) for item in cursor.limit(limit)]
+        logs = [_serialize_log(item) for item in list(cursor)[:limit]]
         return jsonify({"logs": logs, "limit": limit, "count": len(logs)}), 200
     except Exception:
         current_app.logger.exception("Audit log query failed.")
