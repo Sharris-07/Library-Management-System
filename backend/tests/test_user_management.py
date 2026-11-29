@@ -127,11 +127,11 @@ def test_admin_can_list_users_and_deactivate_staff(client, monkeypatch):
     assert response.get_json()["user"]["is_active"] is False
 
 
-def test_last_active_admin_cannot_be_deactivated(client, monkeypatch):
+def test_admin_cannot_deactivate_own_account(client, monkeypatch):
     database = install_database(monkeypatch)
     admin = add_account(database, "ADMIN", "admin@example.com")
     login(client, "admin@example.com")
 
     response = client.patch(f"/api/users/{admin['_id']}/status", json={"is_active": False})
     assert response.status_code == 400
-    assert "last active administrator" in response.get_json()["error"]
+    assert "cannot deactivate your own administrator account" in response.get_json()["error"]
