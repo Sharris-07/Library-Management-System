@@ -19,6 +19,7 @@ function ReceptionDashboard() {
   const [selectedSlotId, setSelectedSlotId] = useState("");
   const [bookings, setBookings] = useState([]);
   const [fines, setFines] = useState([]);
+  const [members, setMembers] = useState([]);
   const [selectedFineId, setSelectedFineId] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentBusy, setPaymentBusy] = useState(false);
@@ -39,10 +40,14 @@ function ReceptionDashboard() {
   }, []);
 
   const loadFines = useCallback(async () => {
-    const response = await api.get("/fines");
-    const rows = response.data.fines ?? [];
+    const [fineResponse, memberResponse] = await Promise.all([
+      api.get("/fines"),
+      api.get("/members"),
+    ]);
+    const rows = fineResponse.data.fines ?? [];
     const outstanding = rows.filter((fine) => ["UNPAID", "PARTIALLY_PAID"].includes(fine.status));
     setFines(outstanding);
+    setMembers(memberResponse.data.members ?? []);
     setSelectedFineId((current) => current && outstanding.some((fine) => fine.id === current) ? current : outstanding[0]?.id ?? "");
   }, []);
   const loadBookings = useCallback(async (slotId) => {
@@ -185,7 +190,13 @@ function ReceptionDashboard() {
                   <label htmlFor="fineAccount" className="mb-1 block text-sm font-medium text-cocoa">Fine account</label>
                   <select id="fineAccount" value={selectedFineId} onChange={(event) => setSelectedFineId(event.target.value)} className="input-field" required>
                     <option value="">Select an outstanding fine</option>
-                    {fines.map((fine) => <option key={fine.id} value={fine.id}>Member #{fine.user_id.slice(-6)} · €{(fine.outstanding_amount_cents / 100).toFixed(2)}</option>)}
+                    {fines.map((fine) => {
+                      const member = members.find((item) => item.id === fine.user_id);
+                      const memberLabel = member
+                        ? member.full_name + (member.student_id ? " (" + member.student_id + ")" : "")
+                        : "Member #" + fine.user_id.slice(-6);
+                      return <option key={fine.id} value={fine.id}>{memberLabel} · €{(fine.outstanding_amount_cents / 100).toFixed(2)}</option>;
+                    })}
                   </select>
                 </div>
                 <Input label="Cash received (€)" type="number" min="0.01" step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} required helperText={selectedFine ? "Outstanding: €" + (selectedFine.outstanding_amount_cents / 100).toFixed(2) : "Select a fine first."} />
