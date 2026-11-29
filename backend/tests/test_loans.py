@@ -474,11 +474,7 @@ def test_student_cannot_exceed_five_active_loans(client, monkeypatch):
 
 def test_expired_ready_reservation_releases_copy_when_student_views_history(client, monkeypatch):
     database = fake_database(monkeypatch)
-    student_id = ObjectId()
-    database["users"].documents.append({
-        "_id": student_id, "email": "expired-student@example.com",
-        "full_name": "Expired Student", "role": "STUDENT", "is_active": True,
-    })
+    student_id = ObjectId(register_login(client, database, "expired-student@example.com", "STUDENT"))
     book_id, copy_id, reservation_id = ObjectId(), ObjectId(), ObjectId()
     now = datetime.now(timezone.utc)
     database["books"].documents.append({"_id": book_id, "title": "Computer Networks", "authors": ["Author"]})
@@ -489,9 +485,8 @@ def test_expired_ready_reservation_releases_copy_when_student_views_history(clie
         "requested_at": now - timedelta(days=5), "allocated_at": now - timedelta(days=4),
         "hold_until": now - timedelta(days=1), "created_at": now - timedelta(days=5), "updated_at": now - timedelta(days=4),
     })
-    register_login(client, database, "expired-student@example.com", "STUDENT")
 
-    response = client.get("/api/my/reservations")
+    response = client.get("/api/my/reservations)
 
     assert response.status_code == 200
     assert response.get_json()["reservations"][0]["status"] == "EXPIRED"
@@ -499,11 +494,7 @@ def test_expired_ready_reservation_releases_copy_when_student_views_history(clie
 
 def test_expired_ready_reservation_cannot_be_cancelled_as_active(client, monkeypatch):
     database = fake_database(monkeypatch)
-    student_id = ObjectId()
-    database["users"].documents.append({
-        "_id": student_id, "email": "expired-cancel@example.com",
-        "full_name": "Expired Student", "role": "STUDENT", "is_active": True,
-    })
+    student_id = ObjectId(register_login(client, database, "expired-cancel@example.com", "STUDENT"))
     book_id, copy_id, reservation_id = ObjectId(), ObjectId(), ObjectId()
     now = datetime.now(timezone.utc)
     database["books"].documents.append({"_id": book_id, "title": "Database Systems", "authors": ["Author"]})
@@ -514,7 +505,6 @@ def test_expired_ready_reservation_cannot_be_cancelled_as_active(client, monkeyp
         "requested_at": now - timedelta(days=5), "allocated_at": now - timedelta(days=4),
         "hold_until": now - timedelta(days=1), "created_at": now - timedelta(days=5), "updated_at": now - timedelta(days=4),
     })
-    register_login(client, database, "expired-cancel@example.com", "STUDENT")
 
     response = client.post(f"/api/reservations/{reservation_id}/cancel")
 
