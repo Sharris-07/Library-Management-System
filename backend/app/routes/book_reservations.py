@@ -46,6 +46,8 @@ def cancel_reservation(reservation_id):
         return jsonify({"message": "Reservation cancelled.", "reservation": reservation}), 200
     except LookupError as exc:
         return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 409
     except Exception:
         current_app.logger.exception("Reservation cancellation failed.")
         return jsonify({"error": "Reservation could not be cancelled."}), 500
