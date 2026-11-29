@@ -308,3 +308,109 @@ def test_student_cancelling_ready_reservation_releases_copy(client, monkeypatch)
     assert cancelled.status_code == 200
     assert cancelled.get_json()["reservation"]["status"] == "CANCELLED"
     assert database["book_copies"].documents[0]["status"] == "AVAILABLE"
+
+
+def create_returned_overdue_loan(database, days_overdue=4):
+    from datetime import datetime, timedelta, timezone
+    now = datetime.now(timezone.utc)
+    loan_id, user_id = ObjectId(), ObjectId()
+    database["loans"].documents.append({
+        "_id": loan_id, "copy_id": ObjectId(), "user_id": user_id,
+        "issued_by": ObjectId(), "borrowed_at": now - timedelta(days=20),
+        "due_at": now - timedelta(days=days_overdue),
+        "returned_at": now, "received_by": ObjectId(), "status": "RETURNED",
+        "created_at": now - timedelta(days=20), "updated_at": now,
+    })
+    return str(loan_id), user_id
+
+
+def test_staff_can_assess_overdue_fine_once(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    loan_id, _ = create_returned_overdue_loan(database, days_overdue=4)
+    register_login(client, database, "fines-librarian@example.com", "LIBRARIAN")
+
+    first = client.post(f"/api/loans/{loan_id}/fine")
+    second = client.post(f"/api/loans/{loan_id}/fine")
+    assert first.status_code == 201
+    assert second.status_code == 201
+    fine = first.get_json()["fine"]
+    assert fine["assessed_amount_cents"] == 200
+    assert fine["currency"] == "EUR"
+    assert len(database["fines"].documents) == 1
+
+
+def test_staff_can_record_partial_and_full_cash_payments(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    loan_id, _ = create_returned_overdue_loan(database, days_overdue=4)
+    register_login(client, database, "cashier@example.com", "RECEPTION")
+    fine = client.post(f"/api/loans/{loan_id}/fine").get_json()["fine"]
+
+    first = client.post(f"/api/fines/{fine['id']}/payments", json={
+        "amount_cents": 100, "idempotency_key": "receipt-part-001",
+    })
+    assert first.status_code == 201
+    assert first.get_json()["payment"]["method"] == "CASH"
+
+    duplicate = client.post(f"/api/fines/{fine['id']}/payments", json={
+        "amount_cents": 100, "idempotency_key": "receipt-part-001",
+    })
+    assert duplicate.status_code == 201
+    assert len(database["payments"].documents) == 1
+
+    second = client.post(f"/api/fines/{fine['id']}/payments", json={
+        "amount_cents": 100, "idempotency_key": "receipt-part-002",
+    })
+    assert second.status_code == 201
+    assert database["fines"].documents[0]["amount_paid_cents"] == 200
+    assert database["fines"].documents[0]["status"] == "PAID"
+
+
+def test_payment_cannot_exceed_outstanding_fine(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    loan_id, _ = create_returned_overdue_loan(database, days_overdue=2)
+    register_login(client, database, "overpay-cashier@example.com", "LIBRARIAN")
+    fine = client.post(f"/api/loans/{loan_id}/fine").get_json()["fine"]
+
+    response = client.post(f"/api/fines/{fine['id']}/payments", json={
+        "amount_cents": 101, "idempotency_key": "overpay-001",
+    })
+    assert response.status_code == 409
+    assert len(database["payments"].documents) == 0
+
+
+def test_student_can_view_own_fines_but_cannot_record_payment(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    loan_id, student_id = create_returned_overdue_loan(database, days_overdue=1)
+    database["users"].documents.append({
+        "_id": student_id, "email": "fine-student@example.com",
+        "full_name": "Fine Student", "role": "STUDENT", "is_active": True,
+    })
+    register_login(client, database, "fine-student@example.com", "STUDENT")
+    fine = client.post(f"/api/loans/{loan_id}/fine")
+    assert fine.status_code == 403
+    client.post("/api/auth/logout")
+    register_login(client, database, "fine-librarian@example.com", "LIBRARIAN")
+    fine = client.post(f"/api/loans/{loan_id}/fine").get_json()["fine"]
+    client.post("/api/auth/logout")
+    client.post("/api/auth/login", json={
+        "email": "fine-student@example.com", "password": "secure-password",
+    })
+    history = client.get("/api/my/fines")
+    assert history.status_code == 200
+    assert history.get_json()["fines"][0]["id"] == fine["id"]
+    denied = client.post(f"/api/fines/{fine['id']}/payments", json={
+        "amount_cents": 50, "idempotency_key": "student-payment",
+    })
+    assert denied.status_code == 403
+
+
+def test_librarian_can_waive_outstanding_fine_with_reason(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    loan_id, _ = create_returned_overdue_loan(database, days_overdue=3)
+    register_login(client, database, "waiver-admin@example.com", "ADMIN")
+    fine = client.post(f"/api/loans/{loan_id}/fine").get_json()["fine"]
+
+    response = client.post(f"/api/fines/{fine['id']}/waive", json={"reason": "Approved exception"})
+    assert response.status_code == 200
+    assert response.get_json()["fine"]["status"] == "WAIVED"
+    assert response.get_json()["fine"]["outstanding_amount_cents"] == 0
