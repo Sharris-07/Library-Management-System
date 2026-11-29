@@ -68,9 +68,11 @@ function LogsAndSettings({ initialTab = "logs" }) {
   useEffect(() => {
     if (tab !== "logs") return undefined;
     let active = true;
-    setLogsLoading(true);
-    setLogsError("");
-    api.get("/audit-logs?limit=100")
+    Promise.resolve().then(() => {
+      setLogsLoading(true);
+      setLogsError("");
+      return api.get("/audit-logs?limit=100");
+    })
       .then((response) => { if (active) setLogs(response.data.logs ?? []); })
       .catch((requestError) => { if (active) setLogsError(requestError.response?.data?.error || "Audit logs could not be loaded."); })
       .finally(() => { if (active) setLogsLoading(false); });
@@ -94,9 +96,11 @@ function LogsAndSettings({ initialTab = "logs" }) {
   useEffect(() => {
     if (tab !== "settings") return undefined;
     let active = true;
-    setSettingsLoading(true);
-    setSettingsError("");
-    api.get("/system-settings")
+    Promise.resolve().then(() => {
+      setSettingsLoading(true);
+      setSettingsError("");
+      return api.get("/system-settings");
+    })
       .then((response) => {
         if (!active) return;
         const values = response.data.settings;
