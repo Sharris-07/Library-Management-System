@@ -30,6 +30,7 @@ Public registration cannot assign a staff or administrator role. Staff accounts 
 | GET | `/books` | Public | Browse/search catalogue; supports `q`, `category`, `limit`, `offset` |
 | GET | `/books/{book_id}` | Public | Book details, physical copies and availability |
 | POST | `/books` | LIBRARIAN, ADMIN | Create catalogue title |
+| PATCH | `/books/{book_id}` | LIBRARIAN, ADMIN | Update title metadata without changing copy/loan history |
 | POST | `/books/{book_id}/copies` | LIBRARIAN, ADMIN | Register physical copy |
 | GET | `/libraries` | Public | List active library locations |
 
@@ -104,7 +105,7 @@ System settings currently include loan period (1–90 days) and daily fine rate 
 
 ## Known limitations
 
-- Existing book titles cannot yet be edited or archived through the UI.
+- Catalogue metadata can be edited. Archiving/deleting titles and withdrawing individual physical copies are not yet exposed.
 - Existing account roles cannot be changed and password resets are not implemented.
 - Reservation pickup is completed by librarian action; no automatic reservation allocation occurs on return.
 - Entry booking reserves an arrival window, not a seat or live occupancy.
