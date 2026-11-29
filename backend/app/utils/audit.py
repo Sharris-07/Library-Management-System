@@ -6,6 +6,7 @@ from bson.errors import InvalidId
 from flask import current_app, g, request, session
 
 from ..extensions import mongo
+from ..repositories.activity_log_repository import ActivityLogRepository
 
 
 ACTION_NAMES = {
@@ -96,7 +97,7 @@ def record_successful_mutation(response):
         if mongo.db is None:
             return response
 
-        mongo.db["activity_logs"].insert_one({
+        ActivityLogRepository(mongo.db).create({
             "actor_user_id": actor_id,
             "action": action,
             "entity_type": entity_type,
