@@ -1,142 +1,111 @@
-# API Documentation
+# Implemented API Documentation
 
-**Status:** Planned API contract. Only the scaffold health endpoint currently exists. All endpoints below are planned and must be implemented and tested before being described as available. Request/response schemas may be refined before implementation.
+**Base path:** `/api`  
+**Transport:** JSON over HTTP; timestamps are ISO-8601. MongoDB ObjectIds are returned as string IDs.  
+**Authentication:** Flask session cookie with credentialed CORS. All authorization is enforced by Flask role decorators; frontend route guards are only a usability layer.
 
-## 1. Conventions
+## Roles
 
-- Base path: `/api`.
-- JSON request and response bodies; field names use `snake_case`.
-- ObjectIds are returned as strings in an `id` field.
-- API timestamps are ISO 8601 UTC. Slot display times are converted to the library's timezone.
-- Authentication uses a secure session cookie. State-changing requests require CSRF protection.
-- Roles: `STUDENT`, `LIBRARIAN`, `ADMIN`. Staff means librarian or admin.
-- Backend validation and authorization apply to every protected endpoint. Hiding frontend controls is not authorization.
+- `STUDENT` — own loans, fines, reservations and entry bookings; catalogue browsing.
+- `RECEPTION` — member lookup, entry attendance and cash fine payments.
+- `LIBRARIAN` — catalogue, circulation, reservation allocation/pickup, fines and entry-slot administration.
+- `ADMIN` — all administrator operations, staff provisioning and system settings.
 
-Common status codes: 200 success, 201 created, 204 success without body, 400 invalid input, 401 unauthenticated, 403 forbidden, 404 not found, 409 conflict/capacity full, 500 generic server error. Error response format and pagination conventions must be finalized before frontend integration.
-
-## 2. Health
+## Authentication
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/health` | Public | Backend health; planned to include database reachability after Atlas integration |
+| GET | `/health` | Public | Backend/database health |
+| POST | `/auth/register` | Public | Create a STUDENT account |
+| POST | `/auth/login` | Public | Sign in for all roles |
+| POST | `/auth/logout` | Authenticated | End session |
+| GET | `/auth/me` | Authenticated | Return safe current-user profile |
 
-## 3. Authentication and users
+Public registration cannot assign a staff or administrator role. Staff accounts are provisioned by an administrator.
 
-| Method | Path | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/auth/register` | Public, if enabled | Create student account; caller cannot choose role |
-| POST | `/api/auth/login` | Public | Authenticate and start session |
-| POST | `/api/auth/logout` | Authenticated | End session |
-| GET | `/api/auth/me` | Authenticated | Current user's safe profile |
-| GET | `/api/auth/csrf` | Authenticated | CSRF token if required by chosen mechanism |
-| GET | `/api/users` | Staff | Search/list users |
-| GET | `/api/users/<user_id>` | Staff or self | View permitted user profile |
-| PATCH | `/api/users/<user_id>` | Self (limited fields) or admin | Update permitted profile fields |
-
-## 4. Libraries and entry slots
+## Catalogue and locations
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/libraries` | Authenticated | List active library locations |
-| GET | `/api/libraries/<library_id>` | Authenticated | View library details and public opening information |
-| GET | `/api/libraries/<library_id>/slots` | Authenticated | List future slots and remaining capacity |
-| POST | `/api/admin/libraries` | Admin | Create a library location |
-| PATCH | `/api/admin/libraries/<library_id>` | Admin | Update library configuration |
-| POST | `/api/admin/libraries/<library_id>/slots/generate` | Admin or authorized staff | Generate slots for an approved future date range |
-| PATCH | `/api/admin/slots/<slot_id>` | Admin or authorized staff | Close a slot or change capacity under validation |
-| GET | `/api/admin/slots` | Staff | Staff view of slot schedules and capacity |
+| GET | `/books` | Public | Browse/search catalogue; supports `q`, `category`, `limit`, `offset` |
+| GET | `/books/{book_id}` | Public | Book details, physical copies and availability |
+| POST | `/books` | LIBRARIAN, ADMIN | Create catalogue title |
+| POST | `/books/{book_id}/copies` | LIBRARIAN, ADMIN | Register physical copy |
+| GET | `/libraries` | Public | List active library locations |
 
-Slot generation must be idempotent: repeating a generation request must not create duplicate slots. Capacity cannot be reduced below the number of bookings already holding places.
-
-## 5. Student entry bookings
+## Library entry booking
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/bookings` | Student | Reserve one available entry slot |
-| GET | `/api/bookings/me` | Student | View own upcoming and past bookings |
-| GET | `/api/bookings/<booking_id>` | Booking owner or staff | View booking details |
-| DELETE | `/api/bookings/<booking_id>` | Booking owner or staff | Cancel a confirmed booking |
-| GET | `/api/staff/bookings` | Staff | View bookings by date, library and status |
-| POST | `/api/staff/bookings/<booking_id>/check-in` | Staff | Check in the student and record staff/time |
-| POST | `/api/staff/bookings/<booking_id>/no-show` | Staff or controlled system process | Record no-show after permitted window |
+| GET | `/entry-slots` | Public | List future open slots |
+| GET | `/entry-slots/manage` | RECEPTION, LIBRARIAN, ADMIN | Staff schedule view |
+| GET | `/entry-slots/{slot_id}/bookings` | RECEPTION, LIBRARIAN, ADMIN | Slot roster with safe student details |
+| POST | `/entry-slots` | LIBRARIAN, ADMIN | Create future slot |
+| PATCH | `/entry-slots/{slot_id}/status` | LIBRARIAN, ADMIN | Open, close or cancel future slot |
+| POST | `/entry-slots/{slot_id}/bookings` | STUDENT | Book slot |
+| GET | `/my/bookings` | STUDENT | Own booking history |
+| POST | `/bookings/{booking_id}/cancel` | STUDENT (owner) | Cancel confirmed booking before start |
+| POST | `/bookings/{booking_id}/check-in` | RECEPTION, LIBRARIAN, ADMIN | Check in during slot |
+| POST | `/bookings/{booking_id}/no-show` | RECEPTION, LIBRARIAN, ADMIN | Record no-show after slot ends |
 
-### Booking request (proposed)
+Slot capacity is claimed atomically in MongoDB. Duplicate confirmed bookings and over-capacity bookings are rejected.
 
-```json
-{
-  "slot_id": "MongoDB ObjectId as a string"
-}
-```
-
-The backend obtains `user_id` from the authenticated session. The client cannot submit its own booking status, capacity counter, check-in staff id or another student's id.
-
-### Booking response (proposed)
-
-```json
-{
-  "id": "booking id",
-  "slot_id": "slot id",
-  "library_id": "library id",
-  "starts_at": "UTC ISO-8601 timestamp",
-  "ends_at": "UTC ISO-8601 timestamp",
-  "status": "CONFIRMED",
-  "booked_at": "UTC ISO-8601 timestamp"
-}
-```
-
-### Booking API rules
-
-- A student may only create a booking for themselves.
-- The slot must be open, future-dated, within the booking window and have remaining capacity.
-- Duplicate confirmed bookings by the same student for the same slot are rejected.
-- Capacity is enforced atomically in the database; a full slot returns 409.
-- A student may cancel only their own confirmed booking, subject to the cancellation cutoff.
-- Only staff can check in a student. Check-in must be within the configured grace period.
-- A cancelled booking cannot be checked in. Duplicate check-in is rejected.
-- No-show processing is idempotent and preserves the audit record.
-- Staff reports expose only the information needed for reception operations.
-
-## 6. Catalogue and physical copies
+## Circulation and reservations
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| GET | `/api/books` | Authenticated (public browsing decision open) | Search catalogue and availability |
-| GET | `/api/books/<book_id>` | Authenticated | Catalogue details |
-| POST | `/api/books` | Staff | Create catalogue record |
-| PATCH | `/api/books/<book_id>` | Staff | Update catalogue record |
-| GET | `/api/copies` | Staff | Search physical copies |
-| POST | `/api/books/<book_id>/copies` | Staff | Register physical copy at a library |
-| PATCH | `/api/copies/<copy_id>` | Staff | Update permitted copy details/status |
+| POST | `/loans/issue` | LIBRARIAN, ADMIN | Issue available physical copy to active student |
+| POST | `/loans/{loan_id}/return` | LIBRARIAN, ADMIN | Record return and restore copy availability |
+| GET | `/loans` | RECEPTION, LIBRARIAN, ADMIN | List loans; optional `status=ACTIVE` or `RETURNED` |
+| GET | `/my/loans` | STUDENT | Own loan history |
+| POST | `/books/{book_id}/reservations` | STUDENT | Join queue when all copies are unavailable |
+| GET | `/my/reservations` | STUDENT | Own reservation history, including book title |
+| POST | `/reservations/{reservation_id}/cancel` | STUDENT (owner) | Cancel waiting or ready reservation |
+| GET | `/books/{book_id}/reservations` | RECEPTION, LIBRARIAN, ADMIN | View active FIFO queue and allocated reservations |
+| POST | `/books/{book_id}/reservations/allocate-next` | LIBRARIAN, ADMIN | Allocate available copy to oldest waiting reservation |
+| POST | `/reservations/{reservation_id}/fulfill` | LIBRARIAN, ADMIN | Complete pickup, create loan and mark reservation fulfilled |
 
-A book is a bibliographic record; each physical copy has its own accession number and library location. Copies are withdrawn rather than hard-deleted when they have history.
+Ready-for-pickup reservations have a three-day hold. An expired hold releases the copy and marks the reservation expired. Allocation to the next waiting member is a staff action.
 
-## 7. Loans
-
-| Method | Path | Access | Purpose |
-|---|---|---|---|
-| POST | `/api/loans` | Staff | Issue a physical copy to a user |
-| POST | `/api/loans/<loan_id>/return` | Staff | Return a loan |
-| GET | `/api/loans` | Staff | Search loans and overdue items |
-| GET | `/api/loans/me` | Authenticated | Own loan history |
-| GET | `/api/loans/<loan_id>` | Staff or borrower | View permitted loan details |
-
-Issue/return operations must preserve consistency between copy status and loan status in a transaction.
-
-## 8. Administration and reports
+## Fines and payments
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/admin/users` | Admin | Create account with approved role |
-| PATCH | `/api/admin/users/<user_id>/role` | Admin | Change role |
-| PATCH | `/api/admin/users/<user_id>/status` | Admin | Activate/deactivate account |
-| GET | `/api/admin/summary` | Admin | Aggregate users, books, copies, loans and booking totals |
-| GET | `/api/admin/reports/bookings` | Admin | Booking/check-in/no-show trends |
-| GET | `/api/admin/reports/usage` | Admin | Operational summaries, not live occupancy unless a separate occupancy feature is implemented |
+| POST | `/loans/{loan_id}/fine` | LIBRARIAN, ADMIN | Assess overdue fine after return |
+| GET | `/my/fines` | STUDENT | Own fine balances |
+| GET | `/fines` | RECEPTION, LIBRARIAN, ADMIN | List fines; optional status filter |
+| POST | `/fines/{fine_id}/payments` | RECEPTION, LIBRARIAN, ADMIN | Record cash payment in integer cents |
+| GET | `/fines/{fine_id}/payments` | RECEPTION, LIBRARIAN, ADMIN | Payment history |
+| POST | `/fines/{fine_id}/waive` | LIBRARIAN, ADMIN | Waive outstanding balance with reason |
 
-## 9. API implementation notes
+Payment requests require an idempotency key and cannot exceed the outstanding balance. No online payment gateway is connected.
 
-- Do not leak stack traces, MongoDB errors, password hashes, session identifiers or secrets.
-- Validate all ObjectIds, dates, filters, status values and pagination parameters.
-- Do not accept MongoDB query operators from clients.
-- Use consistent error codes/messages so React can display actionable feedback.
-- Finalize schemas and pagination before frontend integration; keep this document synchronized with actual tested routes.
+## Users, audit and settings
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/users` | ADMIN | List/filter all accounts |
+| POST | `/users/staff` | ADMIN | Create LIBRARIAN or RECEPTION account |
+| PATCH | `/users/{user_id}/status` | ADMIN | Activate/deactivate account |
+| GET | `/members` | RECEPTION, LIBRARIAN, ADMIN | Search active student accounts; safe fields only |
+| GET | `/audit-logs` | LIBRARIAN, ADMIN | Search recent audit events; filters include action, entity type, actor and limit |
+| GET | `/system-settings` | ADMIN | Read borrowing policy |
+| PUT | `/system-settings` | ADMIN | Save loan duration and daily fine rate |
+
+System settings currently include loan period (1–90 days) and daily fine rate (€0.00–€100.00). The maximum active-loan count remains fixed in application policy.
+
+## Error handling and security
+
+- `400` invalid input, `401` unauthenticated, `403` role denied, `404` missing record, `409` business-rule conflict, `500` unexpected server failure.
+- Error bodies use an `error` field. Successful mutation responses generally include a message and the affected resource.
+- Password hashes, session secrets and MongoDB credentials are never returned by API responses.
+- Audit events record successful supported mutations and failed login attempts without storing passwords or request bodies.
+- The API does not expose a public endpoint for creating ADMIN accounts.
+
+## Known limitations
+
+- Existing book titles cannot yet be edited or archived through the UI.
+- Existing account roles cannot be changed and password resets are not implemented.
+- Reservation pickup is completed by librarian action; no automatic reservation allocation occurs on return.
+- Entry booking reserves an arrival window, not a seat or live occupancy.
+- Payment collection is cash-recording only; there is no payment provider integration.
