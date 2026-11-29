@@ -5,3 +5,5 @@ pymongo[srv]
 python-dotenv
 pytest
 pytest-cov
+
+tzdata
