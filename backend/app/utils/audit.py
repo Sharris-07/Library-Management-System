@@ -5,6 +5,8 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from flask import current_app, g, request, session
 
+from ..extensions import mongo
+
 
 ACTION_NAMES = {
     "auth.register": "USER_REGISTERED",
@@ -57,6 +59,8 @@ def record_successful_mutation(response):
     try:
         actor_id = _as_object_id(session.get("user_id") or getattr(g, "audit_actor_user_id", None))
         payload = response.get_json(silent=True) or {}
+        if actor_id is None and request.endpoint == "auth.register":
+            actor_id = _as_object_id((payload.get("user") or {}).get("id"))
         entity_key = next(
             (key for key in ("book", "copy", "slot", "booking", "loan", "reservation", "fine", "payment", "user")
              if isinstance(payload.get(key), dict) and payload[key].get("id")),
@@ -89,12 +93,10 @@ def record_successful_mutation(response):
             "FINE_ASSESSED": "FINE", "FINE_PAYMENT_RECORDED": "PAYMENT", "FINE_WAIVED": "FINE",
         }[action]
 
-        mongo_db = current_app.extensions.get("pymongo")
-        database = getattr(mongo_db, "db", None) if mongo_db else None
-        if database is None:
+        if mongo.db is None:
             return response
 
-        database["activity_logs"].insert_one({
+        mongo.db["activity_logs"].insert_one({
             "actor_user_id": actor_id,
             "action": action,
             "entity_type": entity_type,
