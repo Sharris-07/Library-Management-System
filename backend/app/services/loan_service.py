@@ -13,6 +13,15 @@ class LoanService:
     def __init__(self, repository):
         self.repository = repository
 
+    def _serialize(self, loan):
+        result = serialize_loan(loan)
+        copy = self.repository.find_copy(result["copy_id"])
+        if copy:
+            result["accession_number"] = copy.get("accession_number")
+            book = self.repository.find_book(str(copy.get("book_id")))
+            result["book_title"] = book.get("title") if book else None
+        return result
+
     def issue_copy(self, copy_id, student_id, staff_id):
         student = self.repository.find_active_student(student_id)
         if student is None:
@@ -50,7 +59,7 @@ class LoanService:
         except Exception:
             self.repository.restore_copy_available(claimed["_id"], now)
             raise
-        return serialize_loan(created)
+        return self._serialize(created)
 
     def return_copy(self, loan_id, staff_id):
         loan = self.repository.find_loan(loan_id)
@@ -63,15 +72,15 @@ class LoanService:
         if closed is None:
             raise ValueError("Loan status changed. Refresh and try again.")
         self.repository.restore_copy_available(loan["copy_id"], now)
-        return serialize_loan(closed)
+        return self._serialize(closed)
 
     def my_loans(self, student_id):
         user_oid = self.repository.object_id(student_id)
         if user_oid is None:
             return []
-        return [serialize_loan(item) for item in self.repository.list_user_loans(user_oid)]
+        return [self._serialize(item) for item in self.repository.list_user_loans(user_oid)]
 
     def list_loans(self, status=None):
         if status not in (None, "ACTIVE", "RETURNED"):
             raise ValueError("Status must be ACTIVE or RETURNED.")
-        return [serialize_loan(item) for item in self.repository.list_all_loans(status)]
+        return [self._serialize(item) for item in self.repository.list_all_loans(status)]
