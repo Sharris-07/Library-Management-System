@@ -67,7 +67,7 @@ function History() {
         <div className="flex flex-wrap gap-2">
           {TABS.map((item) => (
             <button key={item.key} type="button" onClick={() => setTab(item.key)}
-              className={\`rounded-full border px-4 py-1.5 text-sm font-medium transition ${tab === item.key ? "border-brass bg-cocoa text-gold-light shadow-brass" : "border-brass/40 bg-white/60 text-cocoa hover:bg-caramel/20"}\`}>
+              className={`rounded-full border px-4 py-1.5 text-sm font-medium transition ${tab === item.key ? "border-brass bg-cocoa text-gold-light shadow-brass" : "border-brass/40 bg-white/60 text-cocoa hover:bg-caramel/20"}`}>
               {item.label}
             </button>
           ))}
