@@ -204,3 +204,107 @@ def test_returning_same_loan_twice_is_rejected(client, monkeypatch):
     assert client.post(f"/api/loans/{issued['id']}/return").status_code == 200
     second = client.post(f"/api/loans/{issued['id']}/return")
     assert second.status_code == 409
+
+
+def create_reservable_book(database):
+    book_id = ObjectId()
+    database["books"].documents.append({
+        "_id": book_id, "title": "Distributed Systems", "authors": ["Author"],
+    })
+    return book_id
+
+
+def test_student_can_reserve_book_when_all_copies_are_unavailable(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    book_id = create_reservable_book(database)
+    register_login(client, database, "reserve@example.com", "STUDENT")
+
+    response = client.post(f"/api/books/{book_id}/reservations")
+    assert response.status_code == 201
+    reservation = response.get_json()["reservation"]
+    assert reservation["status"] == "WAITING"
+    assert reservation["book_id"] == str(book_id)
+
+    history = client.get("/api/my/reservations")
+    assert history.status_code == 200
+    assert history.get_json()["reservations"][0]["id"] == reservation["id"]
+
+
+def test_student_cannot_reserve_when_a_copy_is_available(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    book_id = create_reservable_book(database)
+    register_login(client, database, "available@example.com", "STUDENT")
+    database["book_copies"].documents.append({
+        "_id": ObjectId(), "book_id": book_id, "status": "AVAILABLE",
+    })
+
+    response = client.post(f"/api/books/{book_id}/reservations")
+    assert response.status_code == 409
+    assert len(database["book_reservations"].documents) == 0
+
+
+def test_student_cannot_create_duplicate_active_reservation(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    book_id = create_reservable_book(database)
+    register_login(client, database, "duplicate@example.com", "STUDENT")
+
+    first = client.post(f"/api/books/{book_id}/reservations")
+    second = client.post(f"/api/books/{book_id}/reservations")
+    assert first.status_code == 201
+    assert second.status_code == 409
+    assert len(database["book_reservations"].documents) == 1
+
+
+def test_staff_allocates_available_copy_to_oldest_waiting_reservation(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    book_id = create_reservable_book(database)
+    first_user = register_login(client, database, "first@example.com", "STUDENT")
+    first = client.post(f"/api/books/{book_id}/reservations").get_json()["reservation"]
+    client.post("/api/auth/logout")
+
+    second_user = register_login(client, database, "second@example.com", "STUDENT")
+    second = client.post(f"/api/books/{book_id}/reservations").get_json()["reservation"]
+    client.post("/api/auth/logout")
+
+    copy_id = ObjectId()
+    database["book_copies"].documents.append({
+        "_id": copy_id, "book_id": book_id, "status": "AVAILABLE",
+    })
+    register_login(client, database, "librarian-reservations@example.com", "LIBRARIAN")
+
+    allocated = client.post(f"/api/books/{book_id}/reservations/allocate-next")
+    assert allocated.status_code == 200
+    reservation = allocated.get_json()["reservation"]
+    assert reservation["id"] == first["id"]
+    assert reservation["user_id"] == first_user
+    assert reservation["status"] == "READY_FOR_PICKUP"
+    assert database["book_copies"].documents[0]["status"] == "RESERVED"
+
+    queue = client.get(f"/api/books/{book_id}/reservations")
+    assert queue.status_code == 200
+    assert [item["id"] for item in queue.get_json()["reservations"]] == [second["id"]]
+
+
+def test_student_cancelling_ready_reservation_releases_copy(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    book_id = create_reservable_book(database)
+    register_login(client, database, "cancel-ready@example.com", "STUDENT")
+    reservation = client.post(f"/api/books/{book_id}/reservations").get_json()["reservation"]
+
+    copy_id = ObjectId()
+    database["book_copies"].documents.append({
+        "_id": copy_id, "book_id": book_id, "status": "AVAILABLE",
+    })
+    client.post("/api/auth/logout")
+    register_login(client, database, "reservation-staff@example.com", "LIBRARIAN")
+    allocated = client.post(f"/api/books/{book_id}/reservations/allocate-next")
+    assert allocated.status_code == 200
+
+    client.post("/api/auth/logout")
+    client.post("/api/auth/login", json={
+        "email": "cancel-ready@example.com", "password": "secure-password",
+    })
+    cancelled = client.post(f"/api/reservations/{reservation['id']}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.get_json()["reservation"]["status"] == "CANCELLED"
+    assert database["book_copies"].documents[0]["status"] == "AVAILABLE"
