@@ -416,3 +416,35 @@ def test_librarian_can_waive_outstanding_fine_with_reason(client, monkeypatch):
     assert response.status_code == 200
     assert response.get_json()["fine"]["status"] == "WAIVED"
     assert response.get_json()["fine"]["outstanding_amount_cents"] == 0
+
+
+def test_librarian_fulfills_ready_reservation_and_issues_reserved_copy(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    student_id = ObjectId()
+    database["users"].documents.append({
+        "_id": student_id, "email": "pickup-student@example.com",
+        "full_name": "Pickup Student", "role": "STUDENT", "is_active": True,
+    })
+    book_id, copy_id, reservation_id = ObjectId(), ObjectId(), ObjectId()
+    now = datetime.now(timezone.utc)
+    database["books"].documents.append({"_id": book_id, "title": "Operating Systems", "authors": ["Author"]})
+    database["book_copies"].documents.append({
+        "_id": copy_id, "book_id": book_id, "status": "RESERVED",
+    })
+    database["book_reservations"].documents.append({
+        "_id": reservation_id, "book_id": book_id, "user_id": student_id,
+        "copy_id": copy_id, "status": "READY_FOR_PICKUP",
+        "requested_at": now, "allocated_at": now,
+        "hold_until": now + timedelta(days=2), "created_at": now, "updated_at": now,
+    })
+    register_login(client, database, "pickup-librarian@example.com", "LIBRARIAN")
+
+    response = client.post(f"/api/reservations/{reservation_id}/fulfill")
+
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["reservation"]["status"] == "FULFILLED"
+    assert payload["loan"]["status"] == "ACTIVE"
+    assert payload["loan"]["user_id"] == str(student_id)
+    assert database["book_copies"].documents[0]["status"] == "ON_LOAN"
+    assert len(database["loans"].documents) == 1
