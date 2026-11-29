@@ -117,6 +117,7 @@ def test_student_cannot_list_or_create_staff(client, monkeypatch):
     login(client, "student@example.com")
 
     assert client.get("/api/users").status_code == 403
+    assert client.get("/api/members").status_code == 403
     assert client.post("/api/users/staff", json={}).status_code == 403
 
 
@@ -143,3 +144,20 @@ def test_admin_cannot_deactivate_own_account(client, monkeypatch):
     response = client.patch(f"/api/users/{admin['_id']}/status", json={"is_active": False})
     assert response.status_code == 400
     assert "cannot deactivate your own administrator account" in response.get_json()["error"]
+
+
+
+def test_librarian_can_search_active_students_without_sensitive_fields(client, monkeypatch):
+    database = install_database(monkeypatch)
+    add_account(database, "LIBRARIAN", "librarian@example.com")
+    student = add_account(database, "STUDENT", "student@example.com")
+    login(client, "librarian@example.com")
+
+    response = client.get("/api/members?q=student")
+
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result["count"] == 1
+    assert result["members"][0]["id"] == str(student["_id"])
+    assert result["members"][0]["full_name"] == "Student User"
+    assert "password_hash" not in result["members"][0]
