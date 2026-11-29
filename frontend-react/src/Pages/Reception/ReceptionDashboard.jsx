@@ -3,6 +3,8 @@ import { useAuth } from "../../context/AuthContext";
 import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
 import Loader from "../../components/common/Loader";
+import Input from "../../components/common/Input";
+import Button from "../../components/common/Button";
 import api from "../../utils/api";
 
 function formatDate(value) {
@@ -16,6 +18,10 @@ function ReceptionDashboard() {
   const [slots, setSlots] = useState([]);
   const [selectedSlotId, setSelectedSlotId] = useState("");
   const [bookings, setBookings] = useState([]);
+  const [fines, setFines] = useState([]);
+  const [selectedFineId, setSelectedFineId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentBusy, setPaymentBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -32,6 +38,13 @@ function ReceptionDashboard() {
     return rows;
   }, []);
 
+  const loadFines = useCallback(async () => {
+    const response = await api.get("/fines");
+    const rows = response.data.fines ?? [];
+    const outstanding = rows.filter((fine) => ["UNPAID", "PARTIALLY_PAID"].includes(fine.status));
+    setFines(outstanding);
+    setSelectedFineId((current) => current && outstanding.some((fine) => fine.id === current) ? current : outstanding[0]?.id ?? "");
+  }, []);
   const loadBookings = useCallback(async (slotId) => {
     if (!slotId) {
       setBookings([]);
@@ -48,13 +61,13 @@ function ReceptionDashboard() {
 
   useEffect(() => {
     let active = true;
-    loadSlots()
+    Promise.all([loadSlots(), loadFines()])
       .catch((requestError) => {
         if (active) setError(requestError.response?.data?.error || "Entry slots could not be loaded.");
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [loadSlots]);
+  }, [loadSlots, loadFines]);
 
   useEffect(() => {
     let active = true;
@@ -69,6 +82,7 @@ function ReceptionDashboard() {
   }, [selectedSlotId, loadBookings]);
 
   const selectedSlot = slots.find((slot) => slot.id === selectedSlotId);
+  const selectedFine = fines.find((fine) => fine.id === selectedFineId);
   const confirmedCount = bookings.filter((booking) => booking.status === "CONFIRMED").length;
   const checkedInCount = bookings.filter((booking) => booking.status === "CHECKED_IN").length;
   const noShowCount = bookings.filter((booking) => booking.status === "NO_SHOW").length;
@@ -90,6 +104,24 @@ function ReceptionDashboard() {
     }
   };
 
+  const recordPayment = async (event) => {
+    event.preventDefault();
+    setError(""); setNotice("");
+    const cents = Math.round(Number(paymentAmount) * 100);
+    if (!selectedFine || !Number.isInteger(cents) || cents <= 0 || cents > selectedFine.outstanding_amount_cents) {
+      setError("Enter a positive amount no greater than the outstanding fine balance.");
+      return;
+    }
+    setPaymentBusy(true);
+    try {
+      const response = await api.post("/fines/" + selectedFine.id + "/payments", { amount_cents: cents, idempotency_key: "reception-" + crypto.randomUUID() });
+      setNotice(response.data.message || "Cash payment recorded.");
+      setPaymentAmount("");
+      await loadFines();
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || "Cash payment could not be recorded.");
+    } finally { setPaymentBusy(false); }
+  };
   const columns = [
     { key: "member", header: "Student", render: (row) => <div><p className="font-medium">{row.member?.full_name || "Member record unavailable"}</p><p className="text-xs text-taupe">{row.member?.email || row.user_id}</p></div> },
     { key: "student_id", header: "Student ID", render: (row) => row.member?.student_id || "—" },
@@ -145,6 +177,23 @@ function ReceptionDashboard() {
               <p className="text-xs text-taupe">Check-in is available only during the slot. No-show can be recorded only after the slot ends. The backend enforces both rules.</p>
             </section>
           )}
+          <section className="card space-y-4">
+            <div><h2 className="text-xl font-semibold">Fine Payments</h2><p className="text-sm text-taupe">Record cash payments received at the reception desk.</p></div>
+            {fines.length ? (
+              <form onSubmit={recordPayment} className="grid grid-cols-1 gap-4 md:grid-cols-3 md:items-end">
+                <div>
+                  <label htmlFor="fineAccount" className="mb-1 block text-sm font-medium text-cocoa">Fine account</label>
+                  <select id="fineAccount" value={selectedFineId} onChange={(event) => setSelectedFineId(event.target.value)} className="input-field" required>
+                    <option value="">Select an outstanding fine</option>
+                    {fines.map((fine) => <option key={fine.id} value={fine.id}>Member #{fine.user_id.slice(-6)} · €{(fine.outstanding_amount_cents / 100).toFixed(2)}</option>)}
+                  </select>
+                </div>
+                <Input label="Cash received (€)" type="number" min="0.01" step="0.01" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} required helperText={selectedFine ? "Outstanding: €" + (selectedFine.outstanding_amount_cents / 100).toFixed(2) : "Select a fine first."} />
+                <Button type="submit" variant="gold" disabled={paymentBusy || !selectedFine} loading={paymentBusy}>Record Payment</Button>
+              </form>
+            ) : <p className="text-sm text-taupe">There are no unpaid or partially paid fines.</p>}
+            <p className="text-xs text-taupe">Payments are recorded as cash transactions. The backend prevents overpayment and stores a unique transaction key.</p>
+          </section>
         </>
       )}
     </div>
