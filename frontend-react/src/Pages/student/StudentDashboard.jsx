@@ -65,7 +65,7 @@ function StudentDashboard() {
         <h1 className="mt-1 !text-cream text-3xl font-semibold md:text-4xl">{user?.name || "Student"}</h1>
         <div className="my-4 h-1 w-16 rounded bg-gold-gradient" />
         <p className="max-w-xl text-sm text-cream/90">Your library activity and account balances, directly from the library system.</p>
-        <Link to={ROUTES.STUDENT_CATALOGUE} className="btn-gold mt-5">Browse the Catalogue</Link>
+        <div className="mt-5 flex flex-wrap gap-3"><Link to={ROUTES.STUDENT_CATALOGUE} className="btn-gold">Browse the Catalogue</Link><Link to={ROUTES.STUDENT_ENTRY_BOOKING} className="rounded-lg border border-gold/70 px-4 py-2 text-sm font-semibold text-cream hover:bg-cream/10">Book Library Entry</Link></div>
       </section>
 
       {loading ? <Loader message="Loading your library activity..." /> : (
