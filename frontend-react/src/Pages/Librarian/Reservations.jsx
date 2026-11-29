@@ -58,11 +58,11 @@ function Reservations() {
   };
 
   const pendingCount = useMemo(() => items.filter((item) => item.status === "WAITING").length, [items]);
-  const readyCount = useMemo(() => items.filter((item) => item.status === "READY").length, [items]);
+  const readyCount = useMemo(() => items.filter((item) => item.status === "READY_FOR_PICKUP").length, [items]);
 
   const columns = [
     { key: "book_title", header: "Book", render: (row) => <span className="font-medium">{row.book_title}</span> },
-    { key: "user_id", header: "Member reference", render: (row) => row.user_id?.slice(-8) || "—" },
+    { key: "member", header: "Member", render: (row) => <div><p className="font-medium">{row.member?.full_name || "Member record unavailable"}</p><p className="text-xs text-taupe">{row.member?.email || row.user_id?.slice(-8) || "—"}</p></div> },
     { key: "requested_at", header: "Requested", render: (row) => formatDate(row.requested_at) },
     { key: "hold_until", header: "Hold until", render: (row) => formatDate(row.hold_until) },
     { key: "status", header: "Status", render: (row) => <Badge status={String(row.status || "unknown").toLowerCase()}>{row.status || "Unknown"}</Badge> },
@@ -102,7 +102,7 @@ function Reservations() {
       {loading ? <Loader message="Loading reservation queues..." /> : (
         <Table columns={columns} data={items} emptyMessage="There are no active reservations." />
       )}
-      <p className="text-xs text-taupe">Member names are not included in the reservation API response, so this page displays a short member reference. Staff allocation is supported; staff cancellation and pickup completion are not currently exposed by the backend.</p>
+      <p className="text-xs text-taupe">The API returns the member name and email for authorized staff. Staff allocation follows FIFO order; pickup completion and staff cancellation are not currently exposed by the backend.</p>
     </div>
   );
 }
