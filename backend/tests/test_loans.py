@@ -164,8 +164,12 @@ def test_returning_book_restores_copy_availability(client, monkeypatch):
 
 def test_student_cannot_issue_or_return_books(client, monkeypatch):
     database = fake_database(monkeypatch)
-    student_id, copy_id = setup_copy(database)
-    register_login(client, database, "student@example.com", "STUDENT")
+    student_id = register_login(client, database, "student@example.com", "STUDENT")
+    copy_id = ObjectId()
+    database["book_copies"].documents.append({
+        "_id": copy_id, "book_id": ObjectId(), "library_id": ObjectId(),
+        "accession_number": "ACC-STUDENT-001", "status": "AVAILABLE",
+    })
 
     response = client.post("/api/loans/issue", json={
         "student_id": student_id, "copy_id": copy_id,
