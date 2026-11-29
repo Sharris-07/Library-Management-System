@@ -12,6 +12,7 @@ import Catalogue from "../Pages/student/catalogue";
 import History from "../Pages/student/History";
 import Fines from "../Pages/student/Fines";
 import StudentReservations from "../Pages/student/Reservations";
+import ReceptionDashboard from "../Pages/Reception/ReceptionDashboard";
 import LibrarianDashboard from "../Pages/Librarian/LibrarianDashboard";
 import ManageBooks from "../Pages/Librarian/ManageBooks";
 import IssueReturn from "../Pages/Librarian/IssueReturn";
@@ -52,12 +53,11 @@ const STUDENT_PAGES = [
 ];
 
 // Reception pages
-// Reception currently has a placeholder until its interface is implemented.
 const RECEPTION_PAGES = [
   {
     path: ROUTES.RECEPTION_DASHBOARD,
     title: "Reception Dashboard",
-    element: <PlaceholderPage title="Reception Dashboard" />,
+    element: <ReceptionDashboard />,
   },
 ];
 
