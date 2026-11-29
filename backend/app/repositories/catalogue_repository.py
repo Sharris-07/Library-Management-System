@@ -34,12 +34,15 @@ class CatalogueRepository:
         document["_id"] = result.inserted_id
         return document
 
-    def update_book(self, book_id, updates):
+    def update_book(self, book_id, updates, unset_fields=None):
         try:
             oid = ObjectId(book_id)
         except (InvalidId, TypeError):
             return None
-        self.books.update_one({"_id": oid}, {"$set": updates})
+        update = {"$set": updates}
+        if unset_fields:
+            update["$unset"] = {field: "" for field in unset_fields}
+        self.books.update_one({"_id": oid}, update)
         return self.books.find_one({"_id": oid})
 
     def list_copies(self, book_id):
