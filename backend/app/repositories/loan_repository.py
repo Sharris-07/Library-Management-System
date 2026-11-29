@@ -80,7 +80,7 @@ class LoanRepository:
         )
 
     def count_active_loans(self, user_id):
-        oid = self.object_id(user_id)
+        oid = user_id if isinstance(user_id, ObjectId) else self.object_id(user_id)
         if oid is None:
             return 0
         return len(list(self.loans.find({"user_id": oid, "status": "ACTIVE"})))
