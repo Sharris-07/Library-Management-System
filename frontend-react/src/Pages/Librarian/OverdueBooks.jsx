@@ -24,6 +24,8 @@ function OverdueBooks() {
   const [fines, setFines] = useState([]);
   const [query, setQuery] = useState("");
   const [paying, setPaying] = useState(null);
+  const [waiving, setWaiving] = useState(null);
+  const [waiverReason, setWaiverReason] = useState("");
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -111,6 +113,18 @@ function OverdueBooks() {
     }
   };
 
+  const submitWaiver = async () => {
+    if (!waiving || !waiverReason.trim()) { setError("Enter a reason for waiving this fine."); return; }
+    setSubmitting(true); setError(""); setNotice("");
+    try {
+      const response = await api.post("/fines/" + waiving.id + "/waive", { reason: waiverReason.trim() });
+      setNotice(response.data.message || "Outstanding fine waived.");
+      setWaiving(null); setWaiverReason("");
+      await loadData();
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || "Fine could not be waived.");
+    } finally { setSubmitting(false); }
+  };
   const overdueColumns = [
     { key: "user_id", header: "Student reference", render: (row) => <span className="font-mono text-xs">{row.user_id.slice(-8)}</span> },
     { key: "copy_id", header: "Book / Copy", render: (row) => <div><p className="font-medium">{row.book_title || "Book copy"}</p><p className="text-xs text-taupe">{row.accession_number || row.copy_id.slice(-8)}</p></div> },
@@ -127,7 +141,7 @@ function OverdueBooks() {
     { key: "outstanding_amount_cents", header: "Outstanding", render: (row) => money(row.outstanding_amount_cents) },
     { key: "status", header: "Status", render: (row) => <Badge status={String(row.status).toLowerCase()}>{row.status}</Badge> },
     { key: "actions", header: "Action", render: (row) => (
-      <Button size="sm" variant="gold" disabled={submitting} onClick={() => { setPaying(row); setAmount((row.outstanding_amount_cents / 100).toFixed(2)); }}>Record cash payment</Button>
+      <div className="flex flex-wrap gap-2"><Button size="sm" variant="gold" disabled={submitting} onClick={() => { setPaying(row); setAmount((row.outstanding_amount_cents / 100).toFixed(2)); }}>Record payment</Button><Button size="sm" variant="danger" disabled={submitting} onClick={() => { setWaiving(row); setWaiverReason(""); }}>Waive balance</Button></div>
     ) },
   ];
 
@@ -207,6 +221,21 @@ function OverdueBooks() {
             <p className="text-xs text-taupe">Payment is recorded as cash in the backend. Amounts above the outstanding balance are rejected.</p>
           </div>
         )}
+      </Modal>
+      <Modal
+        isOpen={Boolean(waiving)}
+        onClose={() => { if (!submitting) setWaiving(null); }}
+        title="Waive outstanding fine"
+        size="sm"
+        footer={<>
+          <Button variant="secondary" disabled={submitting} onClick={() => setWaiving(null)}>Cancel</Button>
+          <Button variant="danger" loading={submitting} disabled={submitting || !waiverReason.trim()} onClick={submitWaiver}>Confirm waiver</Button>
+        </>}
+      >
+        {waiving && <div className="space-y-3">
+          <p className="text-sm text-taupe">Outstanding balance: <strong>{money(waiving.outstanding_amount_cents)}</strong></p>
+          <Input label="Reason for waiver" value={waiverReason} onChange={(event) => setWaiverReason(event.target.value)} required helperText="A reason is required and will be retained in the audit record." />
+        </div>}
       </Modal>
     </div>
   );
