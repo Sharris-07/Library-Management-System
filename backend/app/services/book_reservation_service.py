@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pymongo.errors import DuplicateKeyError
 
 from ..models.book_reservation import serialize_reservation
+from ..models.loan import serialize_loan
 
 
 class BookReservationService:
@@ -63,7 +64,7 @@ class BookReservationService:
         if book is None:
             raise LookupError("Book not found.")
         results = []
-        for item in self.repository.list_queue(book["_id"]):
+        for item in self.repository.list_book_reservations(book["_id"]):
             reservation = serialize_reservation(item)
             member = self.repository.find_user(reservation["user_id"])
             reservation["member"] = {
@@ -75,6 +76,47 @@ class BookReservationService:
             results.append(reservation)
         return results
 
+    def fulfill(self, reservation_id, staff_id):
+        reservation = self.repository.find_reservation(reservation_id)
+        if reservation is None:
+            raise LookupError("Reservation not found.")
+        if reservation.get("status") != "READY_FOR_PICKUP":
+            raise ValueError("Only reservations ready for pickup can be fulfilled.")
+        now = datetime.now(timezone.utc)
+        hold_until = reservation.get("hold_until")
+        if hold_until and hold_until.tzinfo is None:
+            hold_until = hold_until.replace(tzinfo=timezone.utc)
+        if hold_until and now > hold_until:
+            expired = self.repository.expire_ready_reservation(reservation["_id"], now)
+            if expired:
+                self.repository.release_reserved_copy(reservation["copy_id"], now)
+            raise ValueError("The pickup hold has expired. The reservation is now expired.")
+        student = self.repository.find_active_student(str(reservation["user_id"]))
+        if student is None:
+            raise LookupError("The student account is no longer active.")
+        staff_oid = self.repository.object_id(staff_id)
+        if staff_oid is None:
+            raise ValueError("Invalid staff account.")
+        copy = self.repository.claim_reserved_copy_for_loan(reservation["copy_id"], now)
+        if copy is None:
+            raise ValueError("The reserved physical copy is no longer available for collection.")
+        loan_document = {
+            "copy_id": copy["_id"], "user_id": student["_id"], "issued_by": staff_oid,
+            "borrowed_at": now,
+            "due_at": now + timedelta(days=self.repository.loan_period_days()),
+            "status": "ACTIVE", "created_at": now, "updated_at": now,
+        }
+        try:
+            loan = self.repository.create_loan(loan_document)
+            fulfilled = self.repository.mark_fulfilled(reservation["_id"], now)
+            if fulfilled is None:
+                self.repository.delete_loan(loan["_id"])
+                self.repository.restore_copy_reserved(copy["_id"], now)
+                raise ValueError("Reservation status changed. Refresh and try again.")
+        except Exception:
+            self.repository.restore_copy_reserved(copy["_id"], now)
+            raise
+        return {"reservation": serialize_reservation(fulfilled), "loan": serialize_loan(loan)}
     def allocate_next(self, book_id):
         book = self.repository.find_book(book_id)
         if book is None:
