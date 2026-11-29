@@ -9,10 +9,15 @@ const MENU_ITEMS = {
     { label: "Borrowing History", path: ROUTES.STUDENT_HISTORY },
     { label: "Fines and Due Dates", path: ROUTES.STUDENT_FINES },
     { label: "My Reservations", path: ROUTES.STUDENT_RESERVATIONS },
+    { label: "Entry Booking", path: ROUTES.STUDENT_ENTRY_BOOKING },
+  ],
+  [ROLES.RECEPTION]: [
+    { label: "Reception Dashboard", path: ROUTES.RECEPTION_DASHBOARD },
   ],
   [ROLES.LIBRARIAN]: [
     { label: "Dashboard", path: ROUTES.LIBRARIAN_DASHBOARD },
     { label: "Manage Books", path: ROUTES.LIBRARIAN_BOOKS },
+    { label: "Entry Slots", path: ROUTES.LIBRARIAN_ENTRY_SLOTS },
     { label: "Issue and Return", path: ROUTES.LIBRARIAN_ISSUE_RETURN },
     { label: "Reservations", path: ROUTES.LIBRARIAN_RESERVATIONS },
     { label: "Overdue Books", path: ROUTES.LIBRARIAN_OVERDUE },
