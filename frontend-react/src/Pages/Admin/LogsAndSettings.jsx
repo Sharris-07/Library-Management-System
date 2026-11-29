@@ -33,6 +33,7 @@ const ACTION_BADGE = {
   Catalogue: "active",
   Account: "inactive",
   Settings: "default",
+  Other: "default",
 };
 
 const LOG_COLUMNS = [
