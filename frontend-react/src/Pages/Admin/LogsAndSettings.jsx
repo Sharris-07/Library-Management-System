@@ -1,22 +1,30 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import SearchBar from "../../components/common/SearchBar";
 import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import { BORROW_POLICY } from "../../utils/constants";
+import Loader from "../../components/common/Loader";
+import api from "../../utils/api";
 
-// Sample log entries for the visual design. They are replaced when the backend is connected.
-const LOGS = [
-  { id: 1, time: "24 Nov 2026, 10:20", user: "Meera Patel", action: "Issued", detail: "Introduction to Algorithms to Aarav Sharma" },
-  { id: 2, time: "24 Nov 2026, 09:45", user: "Meera Patel", action: "Returned", detail: "Clean Code from Sneha Iyer" },
-  { id: 3, time: "23 Nov 2026, 17:05", user: "Rohan Mehta", action: "Account", detail: "Deactivated the account of Kabir Singh" },
-  { id: 4, time: "23 Nov 2026, 12:40", user: "Meera Patel", action: "Payment", detail: "Recorded a fine payment for Python Crash Course" },
-  { id: 5, time: "22 Nov 2026, 15:10", user: "Meera Patel", action: "Catalogue", detail: "Added the book Computer Networks" },
-  { id: 6, time: "21 Nov 2026, 11:30", user: "Rohan Mehta", action: "Settings", detail: "Changed the fine per day value" },
-];
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+}
 
-const ACTION_FILTERS = ["All", "Issued", "Returned", "Payment", "Catalogue", "Account", "Settings"];
+function actionCategory(action) {
+  if (action.includes("LOGIN") || action.includes("USER_")) return "Account";
+  if (action.includes("PAYMENT") || action.includes("FINE")) return "Payment";
+  if (action.includes("BOOK_ISSUED")) return "Issued";
+  if (action.includes("BOOK_RETURNED")) return "Returned";
+  if (action.includes("BOOK_CREATED") || action.includes("BOOK_COPY")) return "Catalogue";
+  if (action.includes("SETTING")) return "Settings";
+  return "Other";
+}
+
+const ACTION_FILTERS = ["All", "Issued", "Returned", "Payment", "Catalogue", "Account", "Settings", "Other"];
 
 const ACTION_BADGE = {
   Issued: "borrowed",
@@ -38,6 +46,9 @@ function LogsAndSettings({ initialTab = "logs" }) {
   const [tab, setTab] = useState(initialTab);
   const [query, setQuery] = useState("");
   const [actionFilter, setActionFilter] = useState("All");
+  const [logs, setLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState("");
 
   const [settings, setSettings] = useState({
     loanDays: String(BORROW_POLICY.LOAN_DAYS),
@@ -47,14 +58,31 @@ function LogsAndSettings({ initialTab = "logs" }) {
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    if (tab !== "logs") return undefined;
+    let active = true;
+    setLogsLoading(true);
+    setLogsError("");
+    api.get("/audit-logs?limit=100")
+      .then((response) => { if (active) setLogs(response.data.logs ?? []); })
+      .catch((requestError) => { if (active) setLogsError(requestError.response?.data?.error || "Audit logs could not be loaded."); })
+      .finally(() => { if (active) setLogsLoading(false); });
+    return () => { active = false; };
+  }, [tab]);
+
   const rows = useMemo(() => {
     const text = query.trim().toLowerCase();
-    return LOGS.filter(
-      (entry) =>
-        (actionFilter === "All" || entry.action === actionFilter) &&
-        (!text || entry.user.toLowerCase().includes(text) || entry.detail.toLowerCase().includes(text))
+    return logs.map((entry) => ({
+      id: entry.id,
+      time: formatDate(entry.occurred_at),
+      user: entry.actor_user_id ? "User #" + entry.actor_user_id.slice(-6) : "System",
+      action: actionCategory(entry.action),
+      detail: entry.action.replaceAll("_", " ") + " · " + entry.entity_type + " #" + String(entry.entity_id).slice(-6),
+    })).filter((entry) =>
+      (actionFilter === "All" || entry.action === actionFilter) &&
+      (!text || entry.user.toLowerCase().includes(text) || entry.detail.toLowerCase().includes(text))
     );
-  }, [query, actionFilter]);
+  }, [logs, query, actionFilter]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -93,6 +121,7 @@ function LogsAndSettings({ initialTab = "logs" }) {
 
       {tab === "logs" ? (
         <div className="space-y-4">
+          {logsError && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{logsError}</div>}
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap gap-2">
               {ACTION_FILTERS.map((name) => (
@@ -114,7 +143,8 @@ function LogsAndSettings({ initialTab = "logs" }) {
               <SearchBar value={query} onChange={setQuery} placeholder="Search by user or detail" />
             </div>
           </div>
-          <Table columns={LOG_COLUMNS} data={rows} emptyMessage="No log entries match your selection." />
+          {logsLoading ? <Loader message="Loading audit records..." /> : <Table columns={LOG_COLUMNS} data={rows} emptyMessage="No recorded activity matches your selection." />}
+          <p className="text-xs text-taupe">Showing up to 100 real audit events. User identifiers are shortened because the audit API does not expose personal account details.</p>
         </div>
       ) : (
         <form onSubmit={handleSave} noValidate className="card max-w-2xl space-y-4">
