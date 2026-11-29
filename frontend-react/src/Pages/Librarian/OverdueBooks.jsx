@@ -59,8 +59,12 @@ function OverdueBooks() {
   const visibleFines = useMemo(() => {
     const text = query.trim().toLowerCase();
     return fines.filter((fine) => fine.outstanding_amount_cents > 0)
-      .filter((fine) => !text || fine.user_id.toLowerCase().includes(text) || fine.loan_id.toLowerCase().includes(text));
-  }, [fines, query]);
+      .filter((fine) => {
+        const loan = returnedLoans.find((item) => item.id === fine.loan_id);
+        return !text || fine.user_id.toLowerCase().includes(text) || fine.loan_id.toLowerCase().includes(text)
+          || (loan?.book_title || "").toLowerCase().includes(text);
+      });
+  }, [fines, query, returnedLoans]);
 
   const unassessedReturned = returnedLoans.filter((loan) => {
     const returnedLate = loan.returned_at && new Date(loan.returned_at) > new Date(loan.due_at);
