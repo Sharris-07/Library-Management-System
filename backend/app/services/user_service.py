@@ -72,6 +72,19 @@ class UserService:
             raise ValueError("An account with this email already exists.") from exc
         return created.to_public_dict()
 
+    def reset_password(self, user_id, password):
+        if not isinstance(password, str) or len(password) < 12:
+            raise ValueError("A reset password must contain at least 12 characters.")
+        user = self.users.find_by_id(user_id)
+        if user is None:
+            raise LookupError("User account was not found.")
+        if user.role == "ADMIN":
+            raise ValueError("Administrator passwords must be changed through the administrator account recovery process.")
+        updated = self.users.update_user(user_id, {
+            "password_hash": generate_password_hash(password),
+            "updated_at": datetime.now(timezone.utc),
+        })
+        return updated.to_public_dict() if updated else None
     def set_active(self, user_id, is_active, actor_id):
         if not isinstance(is_active, bool):
             raise ValueError("is_active must be true or false.")
