@@ -63,6 +63,20 @@ def create_staff():
         return jsonify({"error": "Staff account could not be created."}), 500
 
 
+@users_bp.post("/users/<user_id>/password")
+@roles_required("ADMIN")
+def reset_user_password(user_id):
+    data = request.get_json(silent=True) or {}
+    try:
+        user = _service().reset_password(user_id, data.get("password"))
+        return jsonify({"message": "Account password reset successfully.", "user": user}), 200
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        current_app.logger.exception("Account password reset failed.")
+        return jsonify({"error": "Account password could not be reset."}), 500
 @users_bp.patch("/users/<user_id>/status")
 @roles_required("ADMIN")
 def update_user_status(user_id):
