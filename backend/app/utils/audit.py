@@ -17,6 +17,7 @@ ACTION_NAMES = {
     "users.update_user_status": "USER_ACCOUNT_STATUS_CHANGED",
     "system_settings.update_settings": "SYSTEM_SETTINGS_UPDATED",
     "catalogue.create_book": "BOOK_CREATED",
+    "catalogue.update_book": "BOOK_UPDATED",
     "catalogue.add_copy": "BOOK_COPY_CREATED",
     "entry_booking.create_entry_slot": "ENTRY_SLOT_CREATED",
     "entry_booking.change_entry_slot_status": "ENTRY_SLOT_STATUS_CHANGED",
@@ -89,7 +90,7 @@ def record_successful_mutation(response):
 
         entity_type = {
             "USER_REGISTERED": "USER", "USER_LOGGED_IN": "USER", "USER_LOGGED_OUT": "USER", "USER_LOGIN_FAILED": "USER", "STAFF_ACCOUNT_CREATED": "USER", "USER_ACCOUNT_STATUS_CHANGED": "USER", "SYSTEM_SETTINGS_UPDATED": "SYSTEM_SETTING",
-            "BOOK_CREATED": "BOOK", "BOOK_COPY_CREATED": "BOOK_COPY",
+            "BOOK_CREATED": "BOOK", "BOOK_UPDATED": "BOOK", "BOOK_COPY_CREATED": "BOOK_COPY",
             "ENTRY_SLOT_CREATED": "ENTRY_SLOT", "ENTRY_SLOT_STATUS_CHANGED": "ENTRY_SLOT",
             "ENTRY_BOOKING_CREATED": "BOOKING", "ENTRY_BOOKING_CANCELLED": "BOOKING",
             "ENTRY_BOOKING_CHECKED_IN": "BOOKING", "ENTRY_BOOKING_NO_SHOW": "BOOKING",
