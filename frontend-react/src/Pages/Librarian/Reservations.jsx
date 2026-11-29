@@ -30,12 +30,13 @@ function Reservations() {
         return [];
       }
     }));
-    setItems(queues.flat());
+    return queues.flat();
   }, []);
 
   useEffect(() => {
     let active = true;
     loadReservations()
+      .then((rows) => { if (active) setItems(rows); })
       .catch((err) => { if (active) setError(err.response?.data?.error || "Reservation queues could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -48,7 +49,7 @@ function Reservations() {
     try {
       const response = await api.post(`/books/${item.book_id}/reservations/allocate-next`);
       setNotice(response.data.message || "The next reservation has been allocated.");
-      await loadReservations();
+      setItems(await loadReservations());
     } catch (err) {
       setError(err.response?.data?.error || "A copy could not be allocated. Check copy availability and refresh the queue.");
     } finally {
