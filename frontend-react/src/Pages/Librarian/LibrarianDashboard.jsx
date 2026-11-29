@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import Table from "../../components/common/Table";
-import Badge from "../../components/common/Badge";
 import Loader from "../../components/common/Loader";
 import api from "../../utils/api";
 import { ROUTES } from "../../utils/constants";
