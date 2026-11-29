@@ -34,7 +34,7 @@ function EntrySlots() {
 
   useEffect(() => {
     let active = true;
-    loadData()
+    Promise.resolve().then(loadData)
       .catch((requestError) => { if (active) setError(requestError.response?.data?.error || "Entry slot data could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
