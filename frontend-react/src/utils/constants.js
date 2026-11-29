@@ -44,6 +44,7 @@ export const ROUTES = Object.freeze({
   STUDENT_HISTORY: "/student/history",
   STUDENT_FINES: "/student/fines",
   STUDENT_RESERVATIONS: "/student/reservations",
+  STUDENT_ENTRY_BOOKING: "/student/entry-booking",
 
   RECEPTION_DASHBOARD: "/reception/dashboard",
 
@@ -53,6 +54,7 @@ export const ROUTES = Object.freeze({
   LIBRARIAN_RESERVATIONS: "/librarian/reservations",
   LIBRARIAN_OVERDUE: "/librarian/overdue",
   LIBRARIAN_MEMBERS: "/librarian/members",
+  LIBRARIAN_ENTRY_SLOTS: "/librarian/entry-slots",
 
   ADMIN_DASHBOARD: "/admin/dashboard",
   ADMIN_USERS: "/admin/users",
