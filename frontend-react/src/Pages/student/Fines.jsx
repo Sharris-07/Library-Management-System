@@ -3,7 +3,6 @@ import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
 import Loader from "../../components/common/Loader";
 import api from "../../utils/api";
-import { BORROW_POLICY } from "../../utils/constants";
 
 const money = (cents) => (Number(cents || 0) / 100).toLocaleString(undefined, { style: "currency", currency: "EUR" });
 const formatDate = (value) => value
@@ -37,6 +36,7 @@ function Fines() {
   const rows = fines.map((fine) => ({
     id: fine.id,
     loan: fine.loan_id ? fine.loan_id.slice(-8) : "—",
+    book: loans.find((loan) => loan.id === fine.loan_id)?.book_title || "Book loan",
     days: fine.days_overdue ?? 0,
     assessed: money(fine.assessed_amount_cents),
     outstanding: money(fine.outstanding_amount_cents),
@@ -44,7 +44,7 @@ function Fines() {
     created: formatDate(fine.created_at),
   }));
   const columns = [
-    { key: "loan", header: "Loan reference" },
+    { key: "book", header: "Book" },
     { key: "days", header: "Days Overdue" },
     { key: "assessed", header: "Assessed Amount" },
     { key: "outstanding", header: "Outstanding" },
@@ -57,7 +57,7 @@ function Fines() {
       <section className="rounded-2xl bg-gradient-to-r from-cocoa via-mocha to-brass p-6 shadow-soft">
         <h1 className="!text-cream text-3xl font-semibold">Fines and Due Dates</h1>
         <div className="my-3 h-1 w-16 rounded bg-gold-gradient" />
-        <p className="text-sm text-cream/90">The configured fine rate is {money(BORROW_POLICY.FINE_PER_DAY * 100)} per overdue day. Fine records are assessed by library staff.</p>
+        <p className="text-sm text-cream/90">Fine amounts are calculated using the current library policy and assessed by authorized staff after a book is returned.</p>
       </section>
       {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
       {loading ? <Loader message="Loading fines and due dates..." /> : (
@@ -81,7 +81,7 @@ function Fines() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {overdue.map((loan) => (
                   <div key={loan.id} className="card flex items-center justify-between gap-3">
-                    <div><p className="font-semibold">Book copy {loan.copy_id?.slice(-8) || "—"}</p><p className="text-sm text-taupe">Due on {formatDate(loan.due_at)}</p></div>
+                    <div><p className="font-semibold">{loan.book_title || "Book copy"}</p><p className="text-sm text-taupe">Due on {formatDate(loan.due_at)}</p></div>
                     <Badge status="overdue">Overdue</Badge>
                   </div>
                 ))}
