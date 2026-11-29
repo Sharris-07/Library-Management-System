@@ -45,14 +45,22 @@ class FakeCursor(list):
         return FakeCursor(sorted(self, key=lambda row: row.get(key) or "", reverse=direction == -1))
 
 
+class FakeLogsCollection:
+    def insert_one(self, document):
+        return type("InsertResult", (), {"inserted_id": ObjectId()})()
+
+
 class FakeDatabase:
     def __init__(self):
         self.users = FakeUsersCollection()
+        self.activity_logs = FakeLogsCollection()
 
     def __getitem__(self, name):
-        if name != "users":
-            raise KeyError(name)
-        return self.users
+        if name == "users":
+            return self.users
+        if name == "activity_logs":
+            return self.activity_logs
+        raise KeyError(name)
 
 
 def install_database(monkeypatch):
