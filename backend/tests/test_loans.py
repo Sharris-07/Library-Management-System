@@ -496,3 +496,29 @@ def test_expired_ready_reservation_releases_copy_when_student_views_history(clie
     assert response.status_code == 200
     assert response.get_json()["reservations"][0]["status"] == "EXPIRED"
     assert database["book_copies"].documents[0]["status"] == "AVAILABLE"
+
+def test_expired_ready_reservation_cannot_be_cancelled_as_active(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    student_id = ObjectId()
+    database["users"].documents.append({
+        "_id": student_id, "email": "expired-cancel@example.com",
+        "full_name": "Expired Student", "role": "STUDENT", "is_active": True,
+    })
+    book_id, copy_id, reservation_id = ObjectId(), ObjectId(), ObjectId()
+    now = datetime.now(timezone.utc)
+    database["books"].documents.append({"_id": book_id, "title": "Database Systems", "authors": ["Author"]})
+    database["book_copies"].documents.append({"_id": copy_id, "book_id": book_id, "status": "RESERVED"})
+    database["book_reservations"].documents.append({
+        "_id": reservation_id, "book_id": book_id, "user_id": student_id,
+        "copy_id": copy_id, "status": "READY_FOR_PICKUP",
+        "requested_at": now - timedelta(days=5), "allocated_at": now - timedelta(days=4),
+        "hold_until": now - timedelta(days=1), "created_at": now - timedelta(days=5), "updated_at": now - timedelta(days=4),
+    })
+    register_login(client, database, "expired-cancel@example.com", "STUDENT")
+
+    response = client.post(f"/api/reservations/{reservation_id}/cancel")
+
+    assert response.status_code == 409
+    assert "already expired" in response.get_json()["error"]
+    assert database["book_reservations"].documents[0]["status"] == "EXPIRED"
+    assert database["book_copies"].documents[0]["status"] == "AVAILABLE"
