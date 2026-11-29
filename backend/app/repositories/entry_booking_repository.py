@@ -9,6 +9,7 @@ class EntryBookingRepository:
         self.slots = database["entry_slots"]
         self.bookings = database["bookings"]
         self.locations = database["library_locations"]
+        self.users = database["users"]
 
     @staticmethod
     def object_id(value):
@@ -31,6 +32,20 @@ class EntryBookingRepository:
     def find_slot(self, slot_id):
         oid = self.object_id(slot_id)
         return self.slots.find_one({"_id": oid}) if oid else None
+
+    def list_staff_slots(self):
+        """Return entry slots for the staff attendance desk."""
+        return list(self.slots.find({}).sort("starts_at", DESCENDING).limit(200))
+
+    def list_slot_bookings(self, slot_id):
+        oid = self.object_id(slot_id)
+        if oid is None:
+            return []
+        return list(self.bookings.find({"slot_id": oid}).sort("booked_at", ASCENDING))
+
+    def find_user(self, user_id):
+        oid = self.object_id(user_id)
+        return self.users.find_one({"_id": oid}) if oid else None
 
     def list_open_slots(self, now):
         return list(self.slots.find({
