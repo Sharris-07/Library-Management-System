@@ -56,8 +56,8 @@ class UserService:
             raise ValueError("Full name must contain at least 2 characters.")
         if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
             raise ValueError("Enter a valid email address.")
-        if len(password) < 8:
-            raise ValueError("Password must contain at least 8 characters.")
+        if len(password) < 12:
+            raise ValueError("Staff passwords must contain at least 12 characters.")
         if role not in self.STAFF_ROLES:
             raise ValueError("Only LIBRARIAN and RECEPTION accounts can be created here.")
         if self.users.find_by_email(email):
