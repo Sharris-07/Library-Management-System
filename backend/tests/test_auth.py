@@ -1,5 +1,4 @@
 """Tests for registration, login, sessions, and role protection."""
-from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash
 
@@ -22,9 +21,7 @@ class FakeUsersCollection:
             raise DuplicateKeyError("duplicate email")
         saved = dict(document)
         self.documents.append(saved)
-        class Result:
-            inserted_id = saved["_id"]
-        return Result()
+        return type("InsertResult", (), {"inserted_id": saved["_id"]})()
 
 
 class FakeDatabase:
