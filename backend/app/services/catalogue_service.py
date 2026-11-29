@@ -87,14 +87,18 @@ class CatalogueService:
         if not authors:
             raise ValueError("At least one author is required.")
         updates = {"title": title, "authors": authors, "updated_at": datetime.now(timezone.utc)}
+        unset_fields = []
         for field in ("isbn", "publisher", "category", "description", "language"):
             if field in data:
                 value = data[field]
-                updates[field] = str(value).strip() if value is not None and str(value).strip() else None
+                if value is not None and str(value).strip():
+                    updates[field] = str(value).strip()
+                else:
+                    unset_fields.append(field)
         if "publication_year" in data:
             year = data["publication_year"]
             if year in (None, ""):
-                updates["publication_year"] = None
+                unset_fields.append("publication_year")
             else:
                 try:
                     year = int(year)
@@ -104,7 +108,7 @@ class CatalogueService:
                     raise ValueError("Publication year is outside the accepted range.")
                 updates["publication_year"] = year
         try:
-            updated = self.repository.update_book(book_id, updates)
+            updated = self.repository.update_book(book_id, updates, unset_fields)
         except DuplicateKeyError as exc:
             raise ValueError("A book with this ISBN already exists.") from exc
         return serialize_book(updated) if updated else None
