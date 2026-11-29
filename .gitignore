@@ -29,3 +29,8 @@ Thumbs.db
 
 # Logs
 *.log
+.venv/
+.venv311/
+__pycache__/
+.pytest_cache/
+.env
