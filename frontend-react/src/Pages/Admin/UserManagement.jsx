@@ -74,7 +74,7 @@ function UserManagement() {
     const found = {};
     if (form.full_name.trim().length < 2) found.full_name = "Enter the staff member's full name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = "Enter a valid email address.";
-    if (form.password.length < 8) found.password = "Password must contain at least 8 characters.";
+    if (form.password.length < 12) found.password = "Password must contain at least 12 characters.";
     setErrors(found);
     if (Object.keys(found).length) return;
 
@@ -169,7 +169,7 @@ function UserManagement() {
         <div className="space-y-4">
           <Input label="Full name" name="full_name" value={form.full_name} onChange={handleChange} error={errors.full_name} required />
           <Input label="Email address" name="email" type="email" value={form.email} onChange={handleChange} error={errors.email} required />
-          <Input label="Initial password" name="password" type="password" value={form.password} onChange={handleChange} error={errors.password} helperText="At least 8 characters. Give the password to the staff member securely." required />
+          <Input label="Initial password" name="password" type="password" value={form.password} onChange={handleChange} error={errors.password} helperText="At least 12 characters. Give the password to the staff member securely." required />
           <div>
             <label htmlFor="new-role" className="mb-1 block text-sm font-medium text-cocoa">Role</label>
             <select id="new-role" name="role" value={form.role} onChange={handleChange} className="input-field">
