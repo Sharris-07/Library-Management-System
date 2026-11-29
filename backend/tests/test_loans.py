@@ -452,3 +452,22 @@ def test_librarian_fulfills_ready_reservation_and_issues_reserved_copy(client, m
     assert payload["loan"]["user_id"] == str(student_id)
     assert database["book_copies"].documents[0]["status"] == "ON_LOAN"
     assert len(database["loans"].documents) == 1
+
+def test_student_cannot_exceed_five_active_loans(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    student_id, copy_id = setup_copy(database)
+    student_oid = ObjectId(student_id)
+    now = datetime.now(timezone.utc)
+    for index in range(5):
+        database["loans"].documents.append({
+            "_id": ObjectId(), "copy_id": ObjectId(), "user_id": student_oid,
+            "issued_by": ObjectId(), "borrowed_at": now, "due_at": now + timedelta(days=14),
+            "status": "ACTIVE",
+        })
+    register_login(client, database, "loan-limit-librarian@example.com", "LIBRARIAN")
+
+    response = client.post("/api/loans/issue", json={"student_id": student_id, "copy_id": copy_id})
+
+    assert response.status_code == 409
+    assert "maximum of five active loans" in response.get_json()["error"]
+    assert database["book_copies"].documents[0]["status"] == "AVAILABLE"
