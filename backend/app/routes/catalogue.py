@@ -57,6 +57,19 @@ def create_book():
         return jsonify({"error": "Book could not be created."}), 500
 
 
+@catalogue_bp.patch("/books/<book_id>")
+@roles_required("LIBRARIAN", "ADMIN")
+def update_book(book_id):
+    try:
+        book = _service().update_book(book_id, request.get_json(silent=True) or {})
+        return jsonify({"message": "Book details updated.", "book": book}), 200
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        current_app.logger.exception("Book update failed.")
+        return jsonify({"error": "Book details could not be updated."}), 500
 @catalogue_bp.post("/books/<book_id>/copies")
 @roles_required("LIBRARIAN", "ADMIN")
 def add_copy(book_id):
