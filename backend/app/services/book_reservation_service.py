@@ -26,6 +26,7 @@ class BookReservationService:
                 self.repository.release_reserved_copy(reservation["copy_id"], now)
                 return expired
         return reservation
+
     def reserve(self, book_id, student_id):
         book = self.repository.find_book(book_id)
         if book is None:
@@ -66,11 +67,20 @@ class BookReservationService:
         user_oid = self.repository.object_id(student_id)
         if reservation_oid is None or user_oid is None:
             raise LookupError("Reservation not found.")
-        reservation = self.repository.cancel(reservation_oid, user_oid, datetime.now(timezone.utc))
+        existing = self.repository.find_reservation(str(reservation_oid))
+        if existing is None or existing.get("user_id") != user_oid:
+            raise LookupError("Active reservation not found for this student.")
+
+        now = datetime.now(timezone.utc)
+        existing = self._expire_if_due(existing, now)
+        if existing.get("status") == "EXPIRED":
+            raise ValueError("The pickup hold has expired. This reservation is already expired.")
+
+        reservation = self.repository.cancel(reservation_oid, user_oid, now)
         if reservation is None:
             raise LookupError("Active reservation not found for this student.")
         if reservation.get("copy_id"):
-            self.repository.release_reserved_copy(reservation["copy_id"], datetime.now(timezone.utc))
+            self.repository.release_reserved_copy(reservation["copy_id"], now)
         return serialize_reservation(reservation)
 
     def queue(self, book_id):
