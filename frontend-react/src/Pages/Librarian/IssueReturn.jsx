@@ -99,8 +99,8 @@ function IssueReturn() {
   };
 
   const columns = [
-    { key: "copy_id", header: "Physical copy ID", render: (row) => <span className="font-mono text-xs">{row.copy_id}</span> },
-    { key: "user_id", header: "Student ID", render: (row) => <span className="font-mono text-xs">{row.user_id}</span> },
+    { key: "copy_id", header: "Book / Copy", render: (row) => { const copy = copies.find((item) => item.id === row.copy_id); return copy ? <div><p className="font-medium">{copy.book_title}</p><p className="text-xs text-taupe">{copy.accession_number}</p></div> : <span className="font-mono text-xs">{row.copy_id?.slice(-8)}</span>; } },
+    { key: "user_id", header: "Student", render: (row) => { const member = members.find((item) => item.id === row.user_id); return member ? <div><p className="font-medium">{member.full_name}</p><p className="text-xs text-taupe">{member.email}</p></div> : <span className="font-mono text-xs">{row.user_id?.slice(-8)}</span>; } },
     { key: "borrowed_at", header: "Issued", render: (row) => formatDate(row.borrowed_at) },
     { key: "due_at", header: "Due date", render: (row) => formatDate(row.due_at) },
     { key: "status", header: "Status", render: (row) => isOverdue(row) ? <Badge status="overdue">Overdue</Badge> : <Badge status="borrowed">On loan</Badge> },
