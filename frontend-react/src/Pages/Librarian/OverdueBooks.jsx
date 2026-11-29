@@ -8,10 +8,6 @@ import Input from "../../components/common/Input";
 import Loader from "../../components/common/Loader";
 import api from "../../utils/api";
 
-const formatDate = (value) => value
-  ? new Date(value).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })
-  : "—";
-
 const money = (cents) => new Intl.NumberFormat("de-DE", {
   style: "currency", currency: "EUR",
 }).format((cents || 0) / 100);
