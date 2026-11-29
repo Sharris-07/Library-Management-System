@@ -342,8 +342,12 @@ def test_staff_can_assess_overdue_fine_once(client, monkeypatch):
 def test_staff_can_record_partial_and_full_cash_payments(client, monkeypatch):
     database = fake_database(monkeypatch)
     loan_id, _ = create_returned_overdue_loan(database, days_overdue=4)
+    register_login(client, database, "fine-assessor@example.com", "LIBRARIAN")
+    assessed = client.post(f"/api/loans/{loan_id}/fine")
+    assert assessed.status_code == 201
+    fine = assessed.get_json()["fine"]
+    client.post("/api/auth/logout")
     register_login(client, database, "cashier@example.com", "RECEPTION")
-    fine = client.post(f"/api/loans/{loan_id}/fine").get_json()["fine"]
 
     first = client.post(f"/api/fines/{fine['id']}/payments", json={
         "amount_cents": 100, "idempotency_key": "receipt-part-001",
@@ -381,10 +385,6 @@ def test_payment_cannot_exceed_outstanding_fine(client, monkeypatch):
 def test_student_can_view_own_fines_but_cannot_record_payment(client, monkeypatch):
     database = fake_database(monkeypatch)
     loan_id, student_id = create_returned_overdue_loan(database, days_overdue=1)
-    database["users"].documents.append({
-        "_id": student_id, "email": "fine-student@example.com",
-        "full_name": "Fine Student", "role": "STUDENT", "is_active": True,
-    })
     registered_student_id = register_login(client, database, "fine-student@example.com", "STUDENT")
     database["loans"].documents[0]["user_id"] = ObjectId(registered_student_id)
     fine = client.post(f"/api/loans/{loan_id}/fine")
