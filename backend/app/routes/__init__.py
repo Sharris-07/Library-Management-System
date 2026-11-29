@@ -3,6 +3,7 @@ from .catalogue import catalogue_bp
 from .entry_booking import entry_booking_bp
 from .health import health_bp
 from .loans import loans_bp
+from .book_reservations import book_reservations_bp
 
 
 def register_routes(app):
@@ -11,3 +12,4 @@ def register_routes(app):
     app.register_blueprint(catalogue_bp, url_prefix="/api")
     app.register_blueprint(entry_booking_bp, url_prefix="/api")
     app.register_blueprint(loans_bp, url_prefix="/api")
+    app.register_blueprint(book_reservations_bp, url_prefix="/api")
