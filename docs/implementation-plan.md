@@ -17,7 +17,7 @@ The target is a stable academic demonstrator with explainable code, role-separat
 | Student circulation | Live dashboard, loans/history, fines and book reservations | Complete student lifecycle |
 | Student entry booking | Browse future slots, book, view history, cancel | Capacity and time-window checks |
 | Reception | Slot roster, attendance check-in/no-show and cash fine payments | Reception role regression |
-| Librarian catalogue | Create titles and physical copies | Data validation and copy lifecycle |
+| Librarian catalogue | Create/edit titles and physical copies | Data validation and copy lifecycle |
 | Librarian circulation | Issue/return, overdue tracking and fine handling | End-to-end loan/fine flow |
 | Reservation queue | FIFO allocation, pickup hold, pickup fulfillment into a loan | Full reservation lifecycle |
 | Librarian member directory | Live active student lookup and borrowing counts | Privacy/access checks |
