@@ -10,6 +10,8 @@ class BookReservationRepository:
         self.users = database["users"]
         self.copies = database["book_copies"]
         self.reservations = database["book_reservations"]
+        self.loans = database["loans"]
+        self.settings = database["system_settings"]
 
     @staticmethod
     def object_id(value):
@@ -47,10 +49,60 @@ class BookReservationRepository:
     def list_user_reservations(self, user_id):
         return list(self.reservations.find({"user_id": user_id}).sort("requested_at", -1))
 
+    def list_book_reservations(self, book_id):
+        return list(self.reservations.find({
+            "book_id": book_id,
+            "status": {"$in": ["WAITING", "READY_FOR_PICKUP"]},
+        }).sort("requested_at", ASCENDING))
+
     def list_queue(self, book_id):
         return list(self.reservations.find({
             "book_id": book_id, "status": "WAITING",
         }).sort("requested_at", ASCENDING))
+
+    def find_reservation(self, reservation_id):
+        oid = self.object_id(reservation_id)
+        return self.reservations.find_one({"_id": oid}) if oid else None
+
+    def claim_reserved_copy_for_loan(self, copy_id, now):
+        return self.copies.find_one_and_update(
+            {"_id": copy_id, "status": "RESERVED"},
+            {"$set": {"status": "ON_LOAN", "updated_at": now}},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    def restore_copy_reserved(self, copy_id, now):
+        self.copies.update_one(
+            {"_id": copy_id, "status": "ON_LOAN"},
+            {"$set": {"status": "RESERVED", "updated_at": now}},
+        )
+
+    def create_loan(self, document):
+        result = self.loans.insert_one(document)
+        document["_id"] = result.inserted_id
+        return document
+
+    def delete_loan(self, loan_id):
+        self.loans.delete_one({"_id": loan_id})
+
+    def loan_period_days(self):
+        setting = self.settings.find_one({"key": "loan_period_days"})
+        value = setting.get("value") if setting else None
+        return value if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 90 else 14
+
+    def mark_fulfilled(self, reservation_id, now):
+        return self.reservations.find_one_and_update(
+            {"_id": reservation_id, "status": "READY_FOR_PICKUP"},
+            {"$set": {"status": "FULFILLED", "fulfilled_at": now, "updated_at": now}},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    def expire_ready_reservation(self, reservation_id, now):
+        return self.reservations.find_one_and_update(
+            {"_id": reservation_id, "status": "READY_FOR_PICKUP"},
+            {"$set": {"status": "EXPIRED", "expired_at": now, "updated_at": now}},
+            return_document=ReturnDocument.AFTER,
+        )
 
     def find_available_copy(self, book_id):
         return self.copies.find_one({"book_id": book_id, "status": "AVAILABLE"})
