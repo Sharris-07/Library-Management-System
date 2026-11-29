@@ -58,7 +58,8 @@ class Collection:
             if self._matches(doc, query):
                 for key, value in update.get("$set", {}).items():
                     doc[key] = value
-                return
+                return type("UpdateResult", (), {"modified_count": 1})()
+        return type("UpdateResult", (), {"modified_count": 0})()
 
 
 class FakeDatabase:
