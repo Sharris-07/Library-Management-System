@@ -16,6 +16,8 @@ class FineService:
         loan = self.repository.find_loan(loan_id)
         if loan is None:
             raise LookupError("Loan record not found.")
+        if loan.get("status") != "RETURNED" or loan.get("returned_at") is None:
+            raise ValueError("A fine can only be assessed after the loan is returned.")
         existing = self.repository.find_fine_by_loan(loan["_id"])
         if existing:
             return serialize_fine(existing)
