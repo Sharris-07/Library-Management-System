@@ -74,6 +74,12 @@ class LoanRepository:
             return_document=ReturnDocument.AFTER,
         )
 
+    def count_active_loans(self, user_id):
+        oid = self.object_id(user_id)
+        if oid is None:
+            return 0
+        return len(list(self.loans.find({"user_id": oid, "status": "ACTIVE"})))
+
     def list_user_loans(self, user_id):
         return list(self.loans.find({"user_id": user_id}).sort("borrowed_at", DESCENDING))
 
