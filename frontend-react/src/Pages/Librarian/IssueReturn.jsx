@@ -16,6 +16,8 @@ function IssueReturn() {
   const [tab, setTab] = useState("issue");
   const [copies, setCopies] = useState([]);
   const [loans, setLoans] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [studentSearch, setStudentSearch] = useState("");
   const [studentId, setStudentId] = useState("");
   const [copyId, setCopyId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -24,9 +26,10 @@ function IssueReturn() {
   const [notice, setNotice] = useState("");
 
   const loadData = useCallback(async () => {
-    const [bookResponse, loanResponse] = await Promise.all([
+    const [bookResponse, loanResponse, memberResponse] = await Promise.all([
       api.get("/books", { params: { limit: 100 } }),
       api.get("/loans", { params: { status: "ACTIVE" } }),
+      api.get("/members"),
     ]);
     const bookRows = bookResponse.data.books ?? [];
     const detailRows = await Promise.all(bookRows.map(async (book) => {
@@ -38,6 +41,7 @@ function IssueReturn() {
       book_title: book.title,
     }))));
     setLoans(loanResponse.data.loans ?? []);
+    setMembers(memberResponse.data.members ?? []);
   }, []);
 
   useEffect(() => {
@@ -50,6 +54,12 @@ function IssueReturn() {
   }, [loadData]);
 
   const availableCopies = useMemo(() => copies.filter((copy) => copy.status === "AVAILABLE"), [copies]);
+  const matchingMembers = useMemo(() => {
+    const query = studentSearch.trim().toLowerCase();
+    if (!query) return members;
+    return members.filter((member) => [member.full_name, member.email, member.student_id, member.id]
+      .some((value) => String(value || "").toLowerCase().includes(query)));
+  }, [members, studentSearch]);
 
   const handleIssue = async (event) => {
     event.preventDefault();
@@ -63,6 +73,7 @@ function IssueReturn() {
       });
       setNotice(response.data.message || "Book issued successfully.");
       setStudentId("");
+      setStudentSearch("");
       setCopyId("");
       await loadData();
     } catch (err) {
@@ -123,13 +134,22 @@ function IssueReturn() {
       {loading ? <Loader message="Loading circulation records..." /> : tab === "issue" ? (
         <form onSubmit={handleIssue} className="card max-w-2xl space-y-4">
           <Input
-            label="Student account ID"
-            value={studentId}
-            onChange={(event) => setStudentId(event.target.value)}
-            placeholder="Paste the student's 24-character account ID"
-            helperText="The backend verifies that this ID belongs to an active STUDENT account."
-            required
+            label="Find a student"
+            value={studentSearch}
+            onChange={(event) => { setStudentSearch(event.target.value); setStudentId(""); }}
+            placeholder="Search by name, email or account ID"
+            helperText="Only active student accounts are listed."
           />
+          <div>
+            <label htmlFor="studentAccount" className="mb-1 block text-sm font-medium text-cocoa">Student account</label>
+            <select id="studentAccount" value={studentId} onChange={(event) => setStudentId(event.target.value)} className="input-field" required>
+              <option value="">Select a student</option>
+              {matchingMembers.map((member) => (
+                <option key={member.id} value={member.id}>{member.full_name} — {member.email} ({member.id.slice(-6)})</option>
+              ))}
+            </select>
+            {matchingMembers.length === 0 && <p className="mt-1 text-xs text-taupe">No active student matches this search.</p>}
+          </div>
           <div>
             <label htmlFor="copyId" className="mb-1 block text-sm font-medium text-cocoa">Available physical copy</label>
             <select id="copyId" value={copyId} onChange={(event) => setCopyId(event.target.value)} className="input-field" required>
@@ -149,7 +169,7 @@ function IssueReturn() {
         <Table columns={columns} data={loans} emptyMessage="There are no active loans." />
       )}
 
-      <p className="text-xs text-taupe">Student names are not exposed by the current staff API. This screen therefore uses verified account IDs rather than fabricated names. Returning a book updates its loan and physical-copy status in the backend.</p>
+      <p className="text-xs text-taupe">Student lookup is restricted to authorized staff and returns active student contact details only. Returning a book updates its loan and physical-copy status in the backend.</p>
     </div>
   );
 }
