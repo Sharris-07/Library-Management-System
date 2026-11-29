@@ -27,7 +27,6 @@ function Catalogue() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
     api.get("/books", { params: { limit: 100, q: query.trim() || undefined, category: category === "All" ? undefined : category } })
       .then((response) => {
         if (!active) return;
