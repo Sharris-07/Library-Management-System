@@ -12,6 +12,10 @@ const money = (cents) => new Intl.NumberFormat("de-DE", {
   style: "currency", currency: "EUR",
 }).format((cents || 0) / 100);
 
+const formatDate = (value) => value
+  ? new Date(value).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })
+  : "—";
+
 const daysLate = (dueAt) => Math.max(0, Math.floor((Date.now() - new Date(dueAt).getTime()) / 86400000));
 
 function OverdueBooks() {
