@@ -486,7 +486,7 @@ def test_expired_ready_reservation_releases_copy_when_student_views_history(clie
         "hold_until": now - timedelta(days=1), "created_at": now - timedelta(days=5), "updated_at": now - timedelta(days=4),
     })
 
-    response = client.get("/api/my/reservations)
+    response = client.get("/api/my/reservations")
 
     assert response.status_code == 200
     assert response.get_json()["reservations"][0]["status"] == "EXPIRED"
