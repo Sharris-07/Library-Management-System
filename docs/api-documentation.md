@@ -61,12 +61,12 @@ Slot capacity is claimed atomically in MongoDB. Duplicate confirmed bookings and
 | GET | `/my/loans` | STUDENT | Own loan history |
 | POST | `/books/{book_id}/reservations` | STUDENT | Join queue when all copies are unavailable |
 | GET | `/my/reservations` | STUDENT | Own reservation history, including book title |
-| POST | `/reservations/{reservation_id}/cancel` | STUDENT (owner) | Cancel waiting or ready reservation |
+| POST | `/reservations/{reservation_id}/cancel` | STUDENT (owner) | Cancel a waiting or unexpired ready reservation; an overdue pickup hold is first marked EXPIRED and its copy is released |
 | GET | `/books/{book_id}/reservations` | RECEPTION, LIBRARIAN, ADMIN | View active FIFO queue and allocated reservations |
 | POST | `/books/{book_id}/reservations/allocate-next` | LIBRARIAN, ADMIN | Allocate available copy to oldest waiting reservation |
 | POST | `/reservations/{reservation_id}/fulfill` | LIBRARIAN, ADMIN | Complete pickup, create loan and mark reservation fulfilled |
 
-Ready-for-pickup reservations have a three-day hold. Expired holds are marked `EXPIRED` and their copies are released when the student history, staff queue, next-allocation action or pickup action is requested. Allocation to the next waiting member is a staff action.
+Ready-for-pickup reservations have a three-day hold. Expired holds are marked `EXPIRED` and their copies are released when the student history, staff queue, next-allocation, cancellation or pickup action is requested. Allocation to the next waiting member is a staff action.
 
 ## Fines and payments
 
