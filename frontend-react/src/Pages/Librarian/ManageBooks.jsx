@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import SearchBar from "../../components/common/SearchBar";
 import Table from "../../components/common/Table";
 import Button from "../../components/common/Button";
+import Input from "../../components/common/Input";
+import Modal from "../../components/common/Modal";
 import Loader from "../../components/common/Loader";
 import api from "../../utils/api";
 
@@ -22,6 +24,8 @@ function ManageBooks() {
   const [libraries, setLibraries] = useState([]);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState(EMPTY_FORM);
+  const [editingBook, setEditingBook] = useState(null);
+  const [editForm, setEditForm] = useState({ title: "", authors: "", isbn: "", publisher: "", category: "", publication_year: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -148,12 +152,35 @@ function ManageBooks() {
     }
   };
 
+  const startEdit = (book) => {
+    setEditingBook(book);
+    setEditForm({ title: book.title || "", authors: (book.authors || []).join(", "), isbn: book.isbn || "", publisher: book.publisher || "", category: book.category || "", publication_year: book.publication_year ? String(book.publication_year) : "" });
+    setError(""); setNotice("");
+  };
+
+  const saveEdit = async () => {
+    if (!editingBook) return;
+    const authors = editForm.authors.split(",").map((author) => author.trim()).filter(Boolean);
+    if (!editForm.title.trim() || !authors.length) { setError("A title and at least one author are required."); return; }
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await api.patch("/books/" + editingBook.id, {
+        title: editForm.title.trim(), authors, isbn: editForm.isbn.trim() || null,
+        publisher: editForm.publisher.trim() || null, category: editForm.category.trim() || null,
+        publication_year: editForm.publication_year || null,
+      });
+      setNotice("Book details updated."); setEditingBook(null); await loadData();
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || "Book details could not be updated.");
+    } finally { setSaving(false); }
+  };
   const columns = [
     { key: "title", header: "Title", render: (row) => <span className="font-medium">{row.title}</span> },
     { key: "authors", header: "Author(s)", render: (row) => (row.authors || []).join(", ") || "—" },
     { key: "category", header: "Category" },
     { key: "isbn", header: "ISBN" },
     { key: "copy_count", header: "Registered Copies" },
+    { key: "actions", header: "Action", render: (row) => <Button size="sm" variant="secondary" onClick={() => startEdit(row)}>Edit details</Button> },
   ];
 
   return (
@@ -211,7 +238,7 @@ function ManageBooks() {
         <div className="md:max-w-md"><SearchBar value={query} onChange={setQuery} placeholder="Search title, author, or ISBN" /></div>
         {loading ? <Loader message="Loading catalogue records..." /> : <Table columns={columns} data={visibleBooks} emptyMessage="No books are registered yet." />}
       </section>
-      <p className="text-xs text-taupe">The current backend supports creating titles and adding copies. Editing and archiving are not enabled because corresponding API operations are not implemented yet.</p>
+      <p className="text-xs text-taupe">Book metadata can be edited without changing physical-copy records. Archiving and deleting catalogue titles are intentionally not exposed because they could invalidate loan and reservation history.</p>
     </div>
   );
 }
