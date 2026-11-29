@@ -38,7 +38,13 @@ class BookReservationService:
         user_oid = self.repository.object_id(student_id)
         if user_oid is None:
             return []
-        return [serialize_reservation(item) for item in self.repository.list_user_reservations(user_oid)]
+        results = []
+        for item in self.repository.list_user_reservations(user_oid):
+            reservation = serialize_reservation(item)
+            book = self.repository.find_book(reservation["book_id"])
+            reservation["book_title"] = book.get("title") if book else None
+            results.append(reservation)
+        return results
 
     def cancel(self, reservation_id, student_id):
         reservation_oid = self.repository.object_id(reservation_id)
@@ -56,7 +62,18 @@ class BookReservationService:
         book = self.repository.find_book(book_id)
         if book is None:
             raise LookupError("Book not found.")
-        return [serialize_reservation(item) for item in self.repository.list_queue(book["_id"])]
+        results = []
+        for item in self.repository.list_queue(book["_id"]):
+            reservation = serialize_reservation(item)
+            member = self.repository.find_user(reservation["user_id"])
+            reservation["member"] = {
+                "id": str(member["_id"]),
+                "full_name": member.get("full_name", "Unknown member"),
+                "email": member.get("email", ""),
+                "student_id": member.get("student_id"),
+            } if member else None
+            results.append(reservation)
+        return results
 
     def allocate_next(self, book_id):
         book = self.repository.find_book(book_id)
