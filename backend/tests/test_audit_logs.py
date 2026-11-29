@@ -15,6 +15,11 @@ def test_successful_registration_and_login_are_audited_without_credentials(clien
         "password": "do-not-store-this-password",
     })
     assert registered.status_code == 201
+    failed_login = client.post("/api/auth/login", json={
+        "email": "audit-student@example.com",
+        "password": "incorrect-password",
+    })
+    assert failed_login.status_code == 401
     login = client.post("/api/auth/login", json={
         "email": "audit-student@example.com",
         "password": "do-not-store-this-password",
@@ -22,7 +27,9 @@ def test_successful_registration_and_login_are_audited_without_credentials(clien
     assert login.status_code == 200
 
     events = database["activity_logs"].documents
-    assert [event["action"] for event in events] == ["USER_REGISTERED", "USER_LOGGED_IN"]
+    assert [event["action"] for event in events] == [
+        "USER_REGISTERED", "USER_LOGIN_FAILED", "USER_LOGGED_IN",
+    ]
     assert all(event["actor_user_id"] is not None for event in events)
     assert all("password" not in str(event).lower() for event in events)
     assert all("password_hash" not in str(event).lower() for event in events)
