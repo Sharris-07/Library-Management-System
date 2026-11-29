@@ -106,11 +106,17 @@ def setup_copy(database):
 
 def test_librarian_can_issue_copy_and_student_sees_loan(client, monkeypatch):
     database = fake_database(monkeypatch)
-    student_id, copy_id = setup_copy(database)
+    student_id = register_login(client, database, "borrower@example.com", "STUDENT")
+    client.post("/api/auth/logout")
+    copy_id = ObjectId()
+    database["book_copies"].documents.append({
+        "_id": copy_id, "book_id": ObjectId(), "library_id": ObjectId(),
+        "accession_number": "ACC-001", "status": "AVAILABLE",
+    })
     register_login(client, database, "librarian@example.com", "LIBRARIAN")
 
     response = client.post("/api/loans/issue", json={
-        "student_id": student_id, "copy_id": copy_id,
+        "student_id": student_id, "copy_id": str(copy_id),
     })
     assert response.status_code == 201
     loan = response.get_json()["loan"]
@@ -118,7 +124,9 @@ def test_librarian_can_issue_copy_and_student_sees_loan(client, monkeypatch):
     assert database["book_copies"].documents[0]["status"] == "ON_LOAN"
 
     client.post("/api/auth/logout")
-    register_login(client, database, "student@example.com", "STUDENT")
+    client.post("/api/auth/login", json={
+        "email": "borrower@example.com", "password": "secure-password",
+    })
     history = client.get("/api/my/loans")
     assert history.status_code == 200
     assert history.get_json()["loans"][0]["id"] == loan["id"]
