@@ -57,6 +57,17 @@ function Reservations() {
     }
   };
 
+  const fulfillPickup = async (item) => {
+    setBusyBookId(item.book_id);
+    setError(""); setNotice("");
+    try {
+      const response = await api.post("/reservations/" + item.id + "/fulfill");
+      setNotice(response.data.message || "Book collected and loan issued.");
+      setItems(await loadReservations());
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || "Reservation pickup could not be completed.");
+    } finally { setBusyBookId(""); }
+  };
   const pendingCount = useMemo(() => items.filter((item) => item.status === "WAITING").length, [items]);
   const readyCount = useMemo(() => items.filter((item) => item.status === "READY_FOR_PICKUP").length, [items]);
 
@@ -71,7 +82,9 @@ function Reservations() {
       header: "Action",
       render: (row) => row.status === "WAITING" ? (
         <Button size="sm" variant="gold" loading={busyBookId === row.book_id} disabled={Boolean(busyBookId)} onClick={() => allocateNext(row)}>Allocate next copy</Button>
-      ) : <span className="text-xs text-taupe">Allocated</span>,
+      ) : row.status === "READY_FOR_PICKUP" ? (
+        <Button size="sm" variant="gold" loading={busyBookId === row.book_id} disabled={Boolean(busyBookId)} onClick={() => fulfillPickup(row)}>Complete pickup</Button>
+      ) : <span className="text-xs text-taupe">Completed</span>,
     },
   ];
 
@@ -102,7 +115,7 @@ function Reservations() {
       {loading ? <Loader message="Loading reservation queues..." /> : (
         <Table columns={columns} data={items} emptyMessage="There are no active reservations." />
       )}
-      <p className="text-xs text-taupe">The API returns the member name and email for authorized staff. Staff allocation follows FIFO order; pickup completion and staff cancellation are not currently exposed by the backend.</p>
+      <p className="text-xs text-taupe">The API returns member details to authorized staff. Allocation follows FIFO order; completing pickup creates the loan, marks the reservation fulfilled, and changes the reserved copy to on-loan.</p>
     </div>
   );
 }
