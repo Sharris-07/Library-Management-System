@@ -32,7 +32,7 @@ class LoanService:
             "user_id": student["_id"],
             "issued_by": self.repository.object_id(staff_id),
             "borrowed_at": now,
-            "due_at": now + timedelta(days=self.LOAN_PERIOD_DAYS),
+            "due_at": now + timedelta(days=self.repository.loan_period_days()),
             "status": "ACTIVE",
             "created_at": now,
             "updated_at": now,
