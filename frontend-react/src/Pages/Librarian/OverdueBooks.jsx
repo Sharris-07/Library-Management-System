@@ -67,8 +67,10 @@ function OverdueBooks() {
   }, [fines, query, returnedLoans]);
 
   const unassessedReturned = returnedLoans.filter((loan) => {
-    const returnedLate = loan.returned_at && new Date(loan.returned_at) > new Date(loan.due_at);
-    return returnedLate && !fines.some((fine) => fine.loan_id === loan.id);
+    const overdueDays = loan.returned_at
+      ? Math.floor((new Date(loan.returned_at) - new Date(loan.due_at)) / 86400000)
+      : 0;
+    return overdueDays > 0 && !fines.some((fine) => fine.loan_id === loan.id);
   });
 
   const assessFine = async (loan) => {
