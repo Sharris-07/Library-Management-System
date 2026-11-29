@@ -13,6 +13,8 @@ ACTION_NAMES = {
     "auth.register": "USER_REGISTERED",
     "auth.login": "USER_LOGGED_IN",
     "auth.logout": "USER_LOGGED_OUT",
+    "users.create_staff": "STAFF_ACCOUNT_CREATED",
+    "users.update_user_status": "USER_ACCOUNT_STATUS_CHANGED",
     "catalogue.create_book": "BOOK_CREATED",
     "catalogue.add_copy": "BOOK_COPY_CREATED",
     "entry_booking.create_entry_slot": "ENTRY_SLOT_CREATED",
@@ -84,7 +86,7 @@ def record_successful_mutation(response):
             entity_id_value = request.endpoint
 
         entity_type = {
-            "USER_REGISTERED": "USER", "USER_LOGGED_IN": "USER", "USER_LOGGED_OUT": "USER", "USER_LOGIN_FAILED": "USER",
+            "USER_REGISTERED": "USER", "USER_LOGGED_IN": "USER", "USER_LOGGED_OUT": "USER", "USER_LOGIN_FAILED": "USER", "STAFF_ACCOUNT_CREATED": "USER", "USER_ACCOUNT_STATUS_CHANGED": "USER",
             "BOOK_CREATED": "BOOK", "BOOK_COPY_CREATED": "BOOK_COPY",
             "ENTRY_SLOT_CREATED": "ENTRY_SLOT", "ENTRY_SLOT_STATUS_CHANGED": "ENTRY_SLOT",
             "ENTRY_BOOKING_CREATED": "BOOKING", "ENTRY_BOOKING_CANCELLED": "BOOKING",
