@@ -5,6 +5,7 @@ from flask_cors import CORS
 from .config import Config
 from .extensions import mongo
 from .routes import register_routes
+from .utils.audit import capture_actor_before_request, record_successful_mutation
 
 
 def create_app(test_config=None):
@@ -29,6 +30,9 @@ def create_app(test_config=None):
         },
         supports_credentials=True,
     )
+
+    app.before_request(capture_actor_before_request)
+    app.after_request(record_successful_mutation)
 
     register_routes(app)
 
