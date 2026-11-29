@@ -4,10 +4,12 @@ on:
   push:
     branches:
       - integration-ready-tuesday
+      - integration-full-lms
   pull_request:
     branches:
       - main
       - integration-ready-tuesday
+      - integration-full-lms
 
 jobs:
   pytest:
