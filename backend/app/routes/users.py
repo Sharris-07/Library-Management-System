@@ -33,6 +33,17 @@ def list_users():
         return jsonify({"error": "User accounts could not be loaded."}), 500
 
 
+@users_bp.get("/members")
+@roles_required("RECEPTION", "LIBRARIAN", "ADMIN")
+def list_members():
+    try:
+        members = _service().list_members(request.args.get("q"))
+        return jsonify({"members": members, "count": len(members)}), 200
+    except Exception:
+        current_app.logger.exception("Member lookup failed.")
+        return jsonify({"error": "Member records could not be loaded."}), 500
+
+
 @users_bp.post("/users/staff")
 @roles_required("ADMIN")
 def create_staff():
