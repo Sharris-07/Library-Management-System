@@ -64,7 +64,8 @@ Timestamps are stored as UTC BSON dates. Library locations carry an IANA timezon
 
 - Passwords are stored as Werkzeug password hashes.
 - Public registration creates STUDENT accounts only. The first ADMIN is provisioned from a local CLI; ADMIN creates LIBRARIAN and RECEPTION accounts.
-- Flask session cookies are HttpOnly and role checks are enforced server-side.
+- Flask session cookies are HttpOnly and role checks are enforced server-side. The default cookie policy is SameSite=Lax; set `SESSION_COOKIE_SECURE=1` behind HTTPS in any deployed environment.
+- A dedicated CSRF-token mechanism is not implemented. Treat this branch as a local academic demonstrator; a real deployment must add CSRF protection and validate the production cookie/CORS configuration.
 - CORS uses an explicit configured origin allowlist.
 - Protected APIs derive identity and role from the authenticated session, not request-supplied user IDs.
 - User/member responses omit password hashes.
