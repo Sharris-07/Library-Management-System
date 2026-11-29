@@ -88,6 +88,7 @@ Payment requests require an idempotency key and cannot exceed the outstanding ba
 | GET | `/users` | ADMIN | List/filter all accounts |
 | POST | `/users/staff` | ADMIN | Create LIBRARIAN or RECEPTION account |
 | PATCH | `/users/{user_id}/status` | ADMIN | Activate/deactivate account |
+| POST | `/users/{user_id}/password` | ADMIN | Reset a non-admin account password (minimum 12 characters) |
 | GET | `/members` | RECEPTION, LIBRARIAN, ADMIN | Search active student accounts; safe fields only |
 | GET | `/audit-logs` | LIBRARIAN, ADMIN | Search recent audit events; filters include action, entity type, actor and limit |
 | GET | `/system-settings` | ADMIN | Read borrowing policy |
@@ -106,7 +107,7 @@ System settings currently include loan period (1–90 days) and daily fine rate 
 ## Known limitations
 
 - Catalogue metadata can be edited. Archiving/deleting titles and withdrawing individual physical copies are not yet exposed.
-- Existing account roles cannot be changed and password resets are not implemented.
+- Existing account roles cannot be changed. Administrator passwords must be changed through the administrator account recovery process.
 - Reservation pickup is completed by librarian action; no automatic reservation allocation occurs on return.
 - Entry booking reserves an arrival window, not a seat or live occupancy.
 - Payment collection is cash-recording only; there is no payment provider integration.
