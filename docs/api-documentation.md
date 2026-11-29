@@ -65,7 +65,7 @@ Slot capacity is claimed atomically in MongoDB. Duplicate confirmed bookings and
 | POST | `/books/{book_id}/reservations/allocate-next` | LIBRARIAN, ADMIN | Allocate available copy to oldest waiting reservation |
 | POST | `/reservations/{reservation_id}/fulfill` | LIBRARIAN, ADMIN | Complete pickup, create loan and mark reservation fulfilled |
 
-Ready-for-pickup reservations have a three-day hold. An expired hold releases the copy and marks the reservation expired. Allocation to the next waiting member is a staff action.
+Ready-for-pickup reservations have a three-day hold. Expired holds are marked `EXPIRED` and their copies are released when the student history, staff queue, next-allocation action or pickup action is requested. Allocation to the next waiting member is a staff action.
 
 ## Fines and payments
 
