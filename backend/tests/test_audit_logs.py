@@ -30,7 +30,11 @@ def test_successful_registration_and_login_are_audited_without_credentials(clien
     assert [event["action"] for event in events] == [
         "USER_REGISTERED", "USER_LOGIN_FAILED", "USER_LOGGED_IN",
     ]
-    assert all(event["actor_user_id"] is not None for event in events)
+    # Failed login attempts have no authenticated actor; do not identify
+    # an unauthenticated caller by copying their email into the audit record.
+    assert events[0]["actor_user_id"] is not None
+    assert events[1]["actor_user_id"] is None
+    assert events[2]["actor_user_id"] is not None
     assert all("password" not in str(event).lower() for event in events)
     assert all("password_hash" not in str(event).lower() for event in events)
 
