@@ -10,6 +10,7 @@ const ACTIONS = [
   { label: "Issue a Book", note: "Lend a book to a member", path: ROUTES.LIBRARIAN_ISSUE_RETURN },
   { label: "Process a Return", note: "Receive a returned book", path: ROUTES.LIBRARIAN_ISSUE_RETURN },
   { label: "Add a Book", note: "Register a new title", path: ROUTES.LIBRARIAN_BOOKS },
+  { label: "Manage Entry Slots", note: "Create student visit times", path: ROUTES.LIBRARIAN_ENTRY_SLOTS },
   { label: "View Overdue", note: "Check late returns and fines", path: ROUTES.LIBRARIAN_OVERDUE },
 ];
 
