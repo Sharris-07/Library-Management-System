@@ -285,7 +285,9 @@ def test_staff_allocates_available_copy_to_oldest_waiting_reservation(client, mo
 
     queue = client.get(f"/api/books/{book_id}/reservations")
     assert queue.status_code == 200
-    assert [item["id"] for item in queue.get_json()["reservations"]] == [second["id"]]
+    queued = queue.get_json()["reservations"]
+    assert [item["id"] for item in queued] == [first["id"], second["id"]]
+    assert [item["status"] for item in queued] == ["READY_FOR_PICKUP", "WAITING"]
 
 
 def test_student_cancelling_ready_reservation_releases_copy(client, monkeypatch):
