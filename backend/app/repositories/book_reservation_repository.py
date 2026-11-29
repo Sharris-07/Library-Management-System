@@ -22,6 +22,10 @@ class BookReservationRepository:
         oid = self.object_id(book_id)
         return self.books.find_one({"_id": oid}) if oid else None
 
+    def find_user(self, user_id):
+        oid = self.object_id(user_id)
+        return self.users.find_one({"_id": oid}) if oid else None
+
     def find_active_student(self, user_id):
         oid = self.object_id(user_id)
         return self.users.find_one({"_id": oid, "role": "STUDENT", "is_active": True}) if oid else None
