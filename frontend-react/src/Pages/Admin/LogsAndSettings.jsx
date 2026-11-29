@@ -58,7 +58,6 @@ function LogsAndSettings({ initialTab = "logs" }) {
   const [settings, setSettings] = useState({
     loanDays: String(BORROW_POLICY.LOAN_DAYS),
     finePerDay: String(BORROW_POLICY.FINE_PER_DAY),
-    maxLoans: String(BORROW_POLICY.MAX_ACTIVE_LOANS),
   });
   const [errors, setErrors] = useState({});
   const [saved, setSaved] = useState(false);
@@ -101,7 +100,7 @@ function LogsAndSettings({ initialTab = "logs" }) {
       .then((response) => {
         if (!active) return;
         const values = response.data.settings;
-        setSettings({ loanDays: String(values.loan_period_days), finePerDay: (values.fine_daily_rate_cents / 100).toFixed(2), maxLoans: String(BORROW_POLICY.MAX_ACTIVE_LOANS) });
+        setSettings({ loanDays: String(values.loan_period_days), finePerDay: (values.fine_daily_rate_cents / 100).toFixed(2) });
       })
       .catch((requestError) => { if (active) setSettingsError(requestError.response?.data?.error || "System settings could not be loaded."); })
       .finally(() => { if (active) setSettingsLoading(false); });
