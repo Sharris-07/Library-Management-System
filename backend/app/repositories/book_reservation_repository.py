@@ -85,6 +85,9 @@ class BookReservationRepository:
     def delete_loan(self, loan_id):
         self.loans.delete_one({"_id": loan_id})
 
+    def count_active_loans(self, user_id):
+        return len(list(self.loans.find({"user_id": user_id, "status": "ACTIVE"})))
+
     def loan_period_days(self):
         setting = self.settings.find_one({"key": "loan_period_days"})
         value = setting.get("value") if setting else None
