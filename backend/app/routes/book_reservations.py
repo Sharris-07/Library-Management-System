@@ -51,6 +51,19 @@ def cancel_reservation(reservation_id):
         return jsonify({"error": "Reservation could not be cancelled."}), 500
 
 
+@book_reservations_bp.post("/reservations/<reservation_id>/fulfill")
+@roles_required("LIBRARIAN", "ADMIN")
+def fulfill_reservation(reservation_id):
+    try:
+        result = _service().fulfill(reservation_id, get_authenticated_user().id)
+        return jsonify({"message": "Reservation collected and book issued.", **result}), 200
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 409
+    except Exception:
+        current_app.logger.exception("Reservation pickup failed.")
+        return jsonify({"error": "Reservation could not be fulfilled."}), 500
 @book_reservations_bp.get("/books/<book_id>/reservations")
 @roles_required("RECEPTION", "LIBRARIAN", "ADMIN")
 def reservation_queue(book_id):
