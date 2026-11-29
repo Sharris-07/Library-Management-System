@@ -1,51 +1,66 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import SearchBar from "../../components/common/SearchBar";
 import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import Input from "../../components/common/Input";
 import Modal from "../../components/common/Modal";
-import { ROLES } from "../../utils/constants";
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import Loader from "../../components/common/Loader";
+import api from "../../utils/api";
 
 const ROLE_OPTIONS = [
-  { value: ROLES.STUDENT, label: "Student" },
-  { value: ROLES.LIBRARIAN, label: "Librarian" },
-  { value: ROLES.ADMIN, label: "Administrator" },
+  { value: "LIBRARIAN", label: "Librarian" },
+  { value: "RECEPTION", label: "Reception" },
 ];
 
-// Sample accounts for the visual design. They are replaced when the backend is connected.
-const INITIAL_USERS = [
-  { id: 1, name: "Rohan Mehta", email: "rohan@college.edu", role: ROLES.ADMIN, status: "active" },
-  { id: 2, name: "Meera Patel", email: "meera.p@college.edu", role: ROLES.LIBRARIAN, status: "active" },
-  { id: 3, name: "Arjun Nair", email: "arjun@college.edu", role: ROLES.LIBRARIAN, status: "active" },
-  { id: 4, name: "Aarav Sharma", email: "aarav@college.edu", role: ROLES.STUDENT, status: "active" },
-  { id: 5, name: "Kabir Singh", email: "kabir@college.edu", role: ROLES.STUDENT, status: "inactive" },
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "ADMIN", label: "Administrators" },
+  { key: "LIBRARIAN", label: "Librarians" },
+  { key: "RECEPTION", label: "Reception" },
+  { key: "STUDENT", label: "Students" },
 ];
-
-const FILTERS = [{ key: "all", label: "All" }, ...ROLE_OPTIONS.map((item) => ({ key: item.value, label: item.label }))];
 
 function UserManagement() {
-  const [users, setUsers] = useState(INITIAL_USERS);
+  const [users, setUsers] = useState([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", role: ROLES.LIBRARIAN });
+  const [form, setForm] = useState({ full_name: "", email: "", password: "", role: "LIBRARIAN" });
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadUsers = useCallback(async () => {
+    const response = await api.get("/users");
+    const rows = response.data.users ?? [];
+    setUsers(rows);
+    return rows;
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve()
+      .then(() => loadUsers())
+      .catch((err) => { if (active) setError(err.response?.data?.error || "User accounts could not be loaded."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [loadUsers]);
 
   const rows = useMemo(() => {
     const text = query.trim().toLowerCase();
-    return users.filter(
-      (account) =>
-        (filter === "all" || account.role === filter) &&
-        (!text || account.name.toLowerCase().includes(text) || account.email.toLowerCase().includes(text))
+    return users.filter((account) =>
+      (filter === "all" || account.role === filter) &&
+      (!text || account.full_name.toLowerCase().includes(text) || account.email.toLowerCase().includes(text))
     );
   }, [users, query, filter]);
 
   const openForm = () => {
-    setForm({ name: "", email: "", role: ROLES.LIBRARIAN });
+    setForm({ full_name: "", email: "", password: "", role: "LIBRARIAN" });
     setErrors({});
+    setError("");
     setFormOpen(true);
   };
 
@@ -55,59 +70,57 @@ function UserManagement() {
     setErrors((previous) => ({ ...previous, [name]: "" }));
   };
 
-  const handleAdd = () => {
+  const handleCreate = async () => {
     const found = {};
-    if (!form.name.trim()) found.name = "Full name is required.";
-    if (!form.email.trim()) found.email = "Email address is required.";
-    else if (!EMAIL_PATTERN.test(form.email)) found.email = "Enter a valid email address.";
+    if (form.full_name.trim().length < 2) found.full_name = "Enter the staff member's full name.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = "Enter a valid email address.";
+    if (form.password.length < 8) found.password = "Password must contain at least 8 characters.";
     setErrors(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length) return;
 
-    setUsers((previous) => [
-      { id: Date.now(), name: form.name.trim(), email: form.email.trim(), role: form.role, status: "active" },
-      ...previous,
-    ]);
-    setFormOpen(false);
+    setSubmitting(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await api.post("/users/staff", {
+        full_name: form.full_name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+      });
+      setNotice(response.data.message || "Staff account created.");
+      setFormOpen(false);
+      await loadUsers();
+    } catch (err) {
+      setError(err.response?.data?.error || "Staff account could not be created.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const changeRole = (id, role) => {
-    setUsers((previous) => previous.map((account) => (account.id === id ? { ...account, role } : account)));
-  };
-
-  const toggleStatus = (id) => {
-    setUsers((previous) =>
-      previous.map((account) =>
-        account.id === id ? { ...account, status: account.status === "active" ? "inactive" : "active" } : account
-      )
-    );
+  const toggleStatus = async (account) => {
+    setError("");
+    setNotice("");
+    try {
+      const response = await api.patch(`/users/${account.id}/status`, { is_active: !account.is_active });
+      setUsers((previous) => previous.map((item) => item.id === account.id ? response.data.user : item));
+      setNotice(response.data.message || "Account status updated.");
+    } catch (err) {
+      setError(err.response?.data?.error || "Account status could not be updated.");
+    }
   };
 
   const columns = [
-    { key: "name", header: "Name", render: (row) => <span className="font-medium">{row.name}</span> },
+    { key: "full_name", header: "Name", render: (row) => <span className="font-medium">{row.full_name}</span> },
     { key: "email", header: "Email" },
-    {
-      key: "role",
-      header: "Role",
-      render: (row) => (
-        <select
-          value={row.role}
-          onChange={(event) => changeRole(row.id, event.target.value)}
-          aria-label={`Role of ${row.name}`}
-          className="input-field !w-auto !py-1.5"
-        >
-          {ROLE_OPTIONS.map((item) => (
-            <option key={item.value} value={item.value}>{item.label}</option>
-          ))}
-        </select>
-      ),
-    },
-    { key: "status", header: "Status", render: (row) => <Badge status={row.status} /> },
+    { key: "role", header: "Role", render: (row) => row.role },
+    { key: "is_active", header: "Status", render: (row) => <Badge status={row.is_active ? "active" : "inactive"}>{row.is_active ? "Active" : "Inactive"}</Badge> },
     {
       key: "actions",
       header: "Action",
-      render: (row) => (
-        <Button size="sm" variant={row.status === "active" ? "danger" : "gold"} onClick={() => toggleStatus(row.id)}>
-          {row.status === "active" ? "Deactivate" : "Activate"}
+      render: (row) => row.role === "ADMIN" ? <span className="text-xs text-taupe">Administrator</span> : (
+        <Button size="sm" variant={row.is_active ? "danger" : "gold"} onClick={() => toggleStatus(row)}>
+          {row.is_active ? "Deactivate" : "Activate"}
         </Button>
       ),
     },
@@ -119,24 +132,18 @@ function UserManagement() {
         <div>
           <h1 className="!text-cream text-3xl font-semibold">User Management</h1>
           <div className="my-3 h-1 w-16 rounded bg-gold-gradient" />
-          <p className="text-sm text-cream/90">Create librarian accounts, assign roles, and control account access.</p>
+          <p className="text-sm text-cream/90">Create librarian and reception accounts and manage staff access.</p>
         </div>
-        <Button variant="gold" size="lg" onClick={openForm}>Add Account</Button>
+        <Button variant="gold" size="lg" onClick={openForm}>Add Staff Account</Button>
       </section>
+
+      {notice && <div role="status" className="rounded-lg border border-green-300 bg-green-100 px-4 py-3 text-sm text-green-800">{notice}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap gap-2">
           {FILTERS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setFilter(item.key)}
-              className={`rounded-full border px-4 py-1.5 text-sm font-medium transition ${
-                filter === item.key
-                  ? "border-brass bg-cocoa text-gold-light shadow-brass"
-                  : "border-brass/40 bg-white/60 text-cocoa hover:bg-caramel/20"
-              }`}
-            >
+            <button key={item.key} type="button" onClick={() => setFilter(item.key)} className={`rounded-full border px-4 py-1.5 text-sm font-medium transition ${filter === item.key ? "border-brass bg-cocoa text-gold-light shadow-brass" : "border-brass/40 bg-white/60 text-cocoa hover:bg-caramel/20"}`}>
               {item.label}
             </button>
           ))}
@@ -146,30 +153,32 @@ function UserManagement() {
         </div>
       </div>
 
-      <Table columns={columns} data={rows} emptyMessage="No accounts match your selection." />
+      {loading ? <Loader message="Loading user accounts..." /> : <Table columns={columns} data={rows} emptyMessage="No accounts match your selection." />}
 
       <Modal
         isOpen={formOpen}
-        onClose={() => setFormOpen(false)}
-        title="Add Account"
+        onClose={() => { if (!submitting) setFormOpen(false); }}
+        title="Create Staff Account"
         footer={
           <>
-            <Button variant="secondary" onClick={() => setFormOpen(false)}>Cancel</Button>
-            <Button variant="gold" onClick={handleAdd}>Create Account</Button>
+            <Button variant="secondary" disabled={submitting} onClick={() => setFormOpen(false)}>Cancel</Button>
+            <Button variant="gold" loading={submitting} disabled={submitting} onClick={handleCreate}>Create Account</Button>
           </>
         }
       >
         <div className="space-y-4">
-          <Input label="Full name" name="name" value={form.name} onChange={handleChange} error={errors.name} required />
+          <Input label="Full name" name="full_name" value={form.full_name} onChange={handleChange} error={errors.full_name} required />
           <Input label="Email address" name="email" type="email" value={form.email} onChange={handleChange} error={errors.email} required />
+          <Input label="Initial password" name="password" type="password" value={form.password} onChange={handleChange} error={errors.password} helperText="At least 8 characters. Give the password to the staff member securely." required />
           <div>
             <label htmlFor="new-role" className="mb-1 block text-sm font-medium text-cocoa">Role</label>
             <select id="new-role" name="role" value={form.role} onChange={handleChange} className="input-field">
-              {ROLE_OPTIONS.map((item) => (
-                <option key={item.value} value={item.value}>{item.label}</option>
-              ))}
+              {ROLE_OPTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
           </div>
+          <p className="rounded-lg border border-brass/40 bg-caramel/10 px-3 py-2 text-xs text-taupe">
+            Staff accounts are created by an administrator only. Public registration cannot select a staff role.
+          </p>
         </div>
       </Modal>
     </div>
