@@ -33,7 +33,6 @@ function LibrarianDashboard() {
   const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => {
-    setCurrentTime(Date.now());
     let active = true;
 
     async function loadDashboard() {
@@ -58,6 +57,7 @@ function LibrarianDashboard() {
         }
 
         if (active) {
+          setCurrentTime(Date.now());
           setData({
             books,
             loans: loansResponse.data.loans ?? [],
