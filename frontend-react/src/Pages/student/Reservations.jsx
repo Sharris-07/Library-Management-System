@@ -44,7 +44,7 @@ function Reservations() {
     }
   };
 
-  const canCancel = (status) => ["WAITING", "READY"].includes(status);
+  const canCancel = (status) => ["WAITING", "READY_FOR_PICKUP"].includes(status);
 
   return (
     <div className="space-y-6">
@@ -65,7 +65,7 @@ function Reservations() {
             </tr></thead>
             <tbody>{reservations.map((item) => (
               <tr key={item.id} className="border-t border-brass/20">
-                <td className="px-4 py-3 font-medium text-cocoa">{item.book_id?.slice(-8) || "—"}</td>
+                <td className="px-4 py-3 font-medium text-cocoa">{item.book_title || item.book_id?.slice(-8) || "—"}</td>
                 <td className="px-4 py-3">{formatDate(item.requested_at)}</td>
                 <td className="px-4 py-3"><Badge status={String(item.status || "unknown").toLowerCase()}>{String(item.status || "Unknown").replace(/_/g, " ")}</Badge></td>
                 <td className="px-4 py-3">{formatDate(item.hold_until)}</td>
@@ -77,7 +77,7 @@ function Reservations() {
           </table>
         </div>
       )}
-      <p className="text-xs text-taupe">The reservation API currently returns a book ID rather than its title; the page displays a short reference instead.</p>
+      <p className="text-xs text-taupe">You can cancel a waiting reservation or a copy allocated for pickup. A cancelled ready reservation releases its allocated copy.</p>
     </div>
   );
 }
