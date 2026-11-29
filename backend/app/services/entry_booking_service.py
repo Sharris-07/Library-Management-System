@@ -130,7 +130,16 @@ class EntryBookingService:
         user_oid = self.repository.object_id(user_id)
         if user_oid is None:
             return []
-        return [serialize_booking(item) for item in self.repository.list_user_bookings(user_oid)]
+        results = []
+        for item in self.repository.list_user_bookings(user_oid):
+            booking = serialize_booking(item)
+            slot = self.repository.find_slot(booking["slot_id"])
+            booking["slot"] = {
+                "starts_at": slot["starts_at"].isoformat(),
+                "ends_at": slot["ends_at"].isoformat(),
+            } if slot else None
+            results.append(booking)
+        return results
 
     def cancel_booking(self, booking_id, user_id):
         user_oid = self.repository.object_id(user_id)
