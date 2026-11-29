@@ -385,7 +385,8 @@ def test_student_can_view_own_fines_but_cannot_record_payment(client, monkeypatc
         "_id": student_id, "email": "fine-student@example.com",
         "full_name": "Fine Student", "role": "STUDENT", "is_active": True,
     })
-    register_login(client, database, "fine-student@example.com", "STUDENT")
+    registered_student_id = register_login(client, database, "fine-student@example.com", "STUDENT")
+    database["loans"].documents[0]["user_id"] = ObjectId(registered_student_id)
     fine = client.post(f"/api/loans/{loan_id}/fine")
     assert fine.status_code == 403
     client.post("/api/auth/logout")
