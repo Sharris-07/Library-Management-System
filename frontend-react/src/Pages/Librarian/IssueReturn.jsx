@@ -161,7 +161,7 @@ function IssueReturn() {
             {availableCopies.length === 0 && <p className="mt-1 text-xs text-taupe">No available physical copies are registered.</p>}
           </div>
           <p className="rounded-lg border border-brass/40 bg-caramel/10 px-4 py-3 text-sm">
-            Loan period: <strong>14 days</strong>. The backend calculates the due date and checks copy availability.
+            The backend applies the current loan period configured by the administrator and checks copy availability.
           </p>
           <Button type="submit" variant="gold" size="lg" disabled={submitting || !availableCopies.length} loading={submitting}>Issue book</Button>
         </form>
