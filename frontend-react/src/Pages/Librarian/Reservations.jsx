@@ -1,53 +1,76 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
+import Loader from "../../components/common/Loader";
+import api from "../../utils/api";
 
-// Sample reservations for the visual design. They are replaced when the backend is connected.
-const INITIAL_RESERVATIONS = [
-  { id: 1, member: "Aarav Sharma", book: "Computer Networks", requested: "22 Nov 2026", status: "pending" },
-  { id: 2, member: "Sneha Iyer", book: "Artificial Intelligence: A Modern Approach", requested: "20 Nov 2026", status: "ready" },
-  { id: 3, member: "Meera Joshi", book: "Clean Code", requested: "23 Nov 2026", status: "pending" },
-  { id: 4, member: "Kabir Singh", book: "Introduction to Algorithms", requested: "19 Nov 2026", status: "pending" },
-];
+const formatDate = (value) => value
+  ? new Date(value).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })
+  : "—";
 
 function Reservations() {
-  const [items, setItems] = useState(INITIAL_RESERVATIONS);
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyBookId, setBusyBookId] = useState("");
+  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const markReady = (item) => {
-    setItems((previous) => previous.map((entry) => (entry.id === item.id ? { ...entry, status: "ready" } : entry)));
-    setNotice(`"${item.book}" is now ready for ${item.member}.`);
+  const loadReservations = useCallback(async () => {
+    const booksResponse = await api.get("/books", { params: { limit: 100 } });
+    const books = booksResponse.data.books ?? [];
+    const queues = await Promise.all(books.map(async (book) => {
+      try {
+        const response = await api.get(`/books/${book.id}/reservations`);
+        return (response.data.reservations ?? []).map((reservation) => ({
+          ...reservation,
+          book_title: book.title,
+        }));
+      } catch {
+        return [];
+      }
+    }));
+    setItems(queues.flat());
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    loadReservations()
+      .catch((err) => { if (active) setError(err.response?.data?.error || "Reservation queues could not be loaded."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [loadReservations]);
+
+  const allocateNext = async (item) => {
+    setBusyBookId(item.book_id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await api.post(`/books/${item.book_id}/reservations/allocate-next`);
+      setNotice(response.data.message || "The next reservation has been allocated.");
+      await loadReservations();
+    } catch (err) {
+      setError(err.response?.data?.error || "A copy could not be allocated. Check copy availability and refresh the queue.");
+    } finally {
+      setBusyBookId("");
+    }
   };
 
-  const complete = (item) => {
-    setItems((previous) => previous.filter((entry) => entry.id !== item.id));
-    setNotice(`"${item.book}" was issued to ${item.member}.`);
-  };
-
-  const cancel = (item) => {
-    setItems((previous) => previous.filter((entry) => entry.id !== item.id));
-    setNotice(`The reservation of "${item.book}" for ${item.member} was cancelled.`);
-  };
+  const pendingCount = useMemo(() => items.filter((item) => item.status === "WAITING").length, [items]);
+  const readyCount = useMemo(() => items.filter((item) => item.status === "READY").length, [items]);
 
   const columns = [
-    { key: "member", header: "Member", render: (row) => <span className="font-medium">{row.member}</span> },
-    { key: "book", header: "Book" },
-    { key: "requested", header: "Requested On" },
-    { key: "status", header: "Status", render: (row) => <Badge status={row.status} /> },
+    { key: "book_title", header: "Book", render: (row) => <span className="font-medium">{row.book_title}</span> },
+    { key: "user_id", header: "Member reference", render: (row) => row.user_id?.slice(-8) || "—" },
+    { key: "requested_at", header: "Requested", render: (row) => formatDate(row.requested_at) },
+    { key: "hold_until", header: "Hold until", render: (row) => formatDate(row.hold_until) },
+    { key: "status", header: "Status", render: (row) => <Badge status={String(row.status || "unknown").toLowerCase()}>{row.status || "Unknown"}</Badge> },
     {
       key: "actions",
-      header: "Actions",
-      render: (row) => (
-        <div className="flex flex-wrap gap-2">
-          {row.status === "pending" ? (
-            <Button size="sm" variant="secondary" onClick={() => markReady(row)}>Mark Ready</Button>
-          ) : (
-            <Button size="sm" variant="gold" onClick={() => complete(row)}>Issue Book</Button>
-          )}
-          <Button size="sm" variant="danger" onClick={() => cancel(row)}>Cancel</Button>
-        </div>
-      ),
+      header: "Action",
+      render: (row) => row.status === "WAITING" ? (
+        <Button size="sm" variant="gold" loading={busyBookId === row.book_id} disabled={Boolean(busyBookId)} onClick={() => allocateNext(row)}>Allocate next copy</Button>
+      ) : <span className="text-xs text-taupe">Allocated</span>,
     },
   ];
 
@@ -56,13 +79,16 @@ function Reservations() {
       <section className="rounded-2xl bg-gradient-to-r from-cocoa via-mocha to-brass p-6 shadow-soft">
         <h1 className="!text-cream text-3xl font-semibold">Reservations</h1>
         <div className="my-3 h-1 w-16 rounded bg-gold-gradient" />
-        <p className="text-sm text-cream/90">Manage the queue of members waiting for unavailable books.</p>
+        <p className="text-sm text-cream/90">Review live reservation queues and allocate available copies in FIFO order.</p>
       </section>
+
+      {notice && <div role="status" className="rounded-lg border border-green-300 bg-green-100 px-4 py-3 text-sm text-green-800">{notice}</div>}
+      {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[
-          { label: "Pending", value: items.filter((item) => item.status === "pending").length, note: "Waiting for a copy" },
-          { label: "Ready for Collection", value: items.filter((item) => item.status === "ready").length, note: "Copy is being held" },
+          { label: "Waiting", value: pendingCount, note: "Waiting for a copy" },
+          { label: "Ready for Collection", value: readyCount, note: "Copy allocated; pickup hold applies" },
         ].map((stat) => (
           <div key={stat.label} className="rounded-xl border border-brass/40 border-l-4 border-l-gold bg-white/70 p-5 shadow-soft">
             <p className="text-sm text-taupe">{stat.label}</p>
@@ -72,14 +98,10 @@ function Reservations() {
         ))}
       </section>
 
-      {notice && (
-        <div className="flex items-center justify-between rounded-lg border border-green-300 bg-green-100 px-4 py-3 text-sm text-green-800">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice("")} aria-label="Dismiss" className="text-lg leading-none">&times;</button>
-        </div>
+      {loading ? <Loader message="Loading reservation queues..." /> : (
+        <Table columns={columns} data={items} emptyMessage="There are no active reservations." />
       )}
-
-      <Table columns={columns} data={items} emptyMessage="There are no active reservations." />
+      <p className="text-xs text-taupe">Member names are not included in the reservation API response, so this page displays a short member reference. Staff allocation is supported; staff cancellation and pickup completion are not currently exposed by the backend.</p>
     </div>
   );
 }
