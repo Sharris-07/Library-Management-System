@@ -29,8 +29,10 @@ function LibrarianDashboard() {
   const [data, setData] = useState({ books: [], loans: [], fines: [], logs: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [currentTime, setCurrentTime] = useState(0);
 
   useEffect(() => {
+    setCurrentTime(Date.now());
     let active = true;
 
     async function loadDashboard() {
@@ -76,7 +78,7 @@ function LibrarianDashboard() {
   }, []);
 
   const activeLoans = data.loans.filter((loan) => loan.status === "ACTIVE");
-  const overdueLoans = activeLoans.filter((loan) => loan.due_at && new Date(loan.due_at).getTime() < Date.now());
+  const overdueLoans = activeLoans.filter((loan) => loan.due_at && new Date(loan.due_at).getTime() < currentTime);
   const outstandingCents = data.fines
     .filter((fine) => ["UNPAID", "PARTIALLY_PAID"].includes(fine.status))
     .reduce((total, fine) => total + (fine.outstanding_amount_cents ?? 0), 0);
