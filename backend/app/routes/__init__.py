@@ -6,6 +6,7 @@ from .loans import loans_bp
 from .book_reservations import book_reservations_bp
 from .fines import fines_bp
 from .audit_logs import audit_bp
+from .users import users_bp
 
 
 def register_routes(app):
@@ -17,3 +18,4 @@ def register_routes(app):
     app.register_blueprint(book_reservations_bp, url_prefix="/api")
     app.register_blueprint(fines_bp, url_prefix="/api")
     app.register_blueprint(audit_bp, url_prefix="/api")
+    app.register_blueprint(users_bp, url_prefix="/api")
