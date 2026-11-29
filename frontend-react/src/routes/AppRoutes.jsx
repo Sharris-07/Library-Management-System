@@ -12,9 +12,11 @@ import Catalogue from "../Pages/student/catalogue";
 import History from "../Pages/student/History";
 import Fines from "../Pages/student/Fines";
 import StudentReservations from "../Pages/student/Reservations";
+import StudentEntryBooking from "../Pages/student/EntryBooking";
 import ReceptionDashboard from "../Pages/Reception/ReceptionDashboard";
 import LibrarianDashboard from "../Pages/Librarian/LibrarianDashboard";
 import ManageBooks from "../Pages/Librarian/ManageBooks";
+import EntrySlots from "../Pages/Librarian/EntrySlots";
 import IssueReturn from "../Pages/Librarian/IssueReturn";
 import OverdueBooks from "../Pages/Librarian/OverdueBooks";
 import Members from "../Pages/Librarian/Members";
@@ -50,6 +52,11 @@ const STUDENT_PAGES = [
     title: "My Reservations",
     element: <StudentReservations />,
   },
+  {
+    path: ROUTES.STUDENT_ENTRY_BOOKING,
+    title: "Library Entry Booking",
+    element: <StudentEntryBooking />,
+  },
 ];
 
 // Reception pages
@@ -72,6 +79,11 @@ const LIBRARIAN_PAGES = [
     path: ROUTES.LIBRARIAN_BOOKS,
     title: "Manage Books",
     element: <ManageBooks />,
+  },
+  {
+    path: ROUTES.LIBRARIAN_ENTRY_SLOTS,
+    title: "Entry Slots",
+    element: <EntrySlots />,
   },
   {
     path: ROUTES.LIBRARIAN_ISSUE_RETURN,
