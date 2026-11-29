@@ -13,6 +13,19 @@ class BookReservationService:
     def __init__(self, repository):
         self.repository = repository
 
+    def _expire_if_due(self, reservation, now=None):
+        if reservation.get("status") != "READY_FOR_PICKUP":
+            return reservation
+        now = now or datetime.now(timezone.utc)
+        hold_until = reservation.get("hold_until")
+        if hold_until and hold_until.tzinfo is None:
+            hold_until = hold_until.replace(tzinfo=timezone.utc)
+        if hold_until and now > hold_until:
+            expired = self.repository.expire_ready_reservation(reservation["_id"], now)
+            if expired:
+                self.repository.release_reserved_copy(reservation["copy_id"], now)
+                return expired
+        return reservation
     def reserve(self, book_id, student_id):
         book = self.repository.find_book(book_id)
         if book is None:
@@ -41,6 +54,7 @@ class BookReservationService:
             return []
         results = []
         for item in self.repository.list_user_reservations(user_oid):
+            item = self._expire_if_due(item)
             reservation = serialize_reservation(item)
             book = self.repository.find_book(reservation["book_id"])
             reservation["book_title"] = book.get("title") if book else None
@@ -63,6 +77,9 @@ class BookReservationService:
         book = self.repository.find_book(book_id)
         if book is None:
             raise LookupError("Book not found.")
+        now = datetime.now(timezone.utc)
+        for item in self.repository.list_book_reservations(book["_id"]):
+            self._expire_if_due(item, now)
         results = []
         for item in self.repository.list_book_reservations(book["_id"]):
             reservation = serialize_reservation(item)
@@ -124,6 +141,9 @@ class BookReservationService:
         book = self.repository.find_book(book_id)
         if book is None:
             raise LookupError("Book not found.")
+        now = datetime.now(timezone.utc)
+        for item in self.repository.list_book_reservations(book["_id"]):
+            self._expire_if_due(item, now)
         waiting = self.repository.list_queue(book["_id"])
         if not waiting:
             raise LookupError("There are no waiting reservations for this book.")
