@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import SearchBar from "../../components/common/SearchBar";
 import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
@@ -29,14 +29,14 @@ function OverdueBooks() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const [loanResponse, fineResponse] = await Promise.all([
       api.get("/loans", { params: { status: "ACTIVE" } }),
       api.get("/fines"),
     ]);
     setLoans(loanResponse.data.loans ?? []);
     setFines(fineResponse.data.fines ?? []);
-  };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -45,7 +45,7 @@ function OverdueBooks() {
       .catch((err) => { if (active) setError(err.response?.data?.error || "Overdue records could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [loadData]);
 
   const overdueLoans = useMemo(() => {
     const text = query.trim().toLowerCase();
