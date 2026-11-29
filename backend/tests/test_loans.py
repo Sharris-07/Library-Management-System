@@ -24,6 +24,8 @@ class Collection:
             if isinstance(expected, dict):
                 if "$gt" in expected and not document.get(key, 0) > expected["$gt"]:
                     return False
+                if "$in" in expected and document.get(key) not in expected["$in"]:
+                    return False
             elif document.get(key) != expected:
                 return False
         return True
