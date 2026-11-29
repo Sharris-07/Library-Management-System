@@ -26,7 +26,7 @@ After creation, open the normal application login page and sign in using that ad
 1. Sign in as an administrator at the normal `/login` page.
 2. Open **User Management** from the administrator navigation.
 3. Select **Add Staff Account**.
-4. Enter the staff member's full name, email, initial password, and select **Librarian**.
+4. Enter the staff member's full name, email, an initial password of at least 12 characters, and select **Librarian**.
 5. Give the initial password to the staff member through a secure channel.
 6. The librarian opens the same `/login` page and signs in with their own email and password. The application routes them to the librarian dashboard based on their stored role.
 
