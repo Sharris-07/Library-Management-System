@@ -29,7 +29,7 @@ function EntryBooking() {
 
   useEffect(() => {
     let active = true;
-    loadData()
+    Promise.resolve().then(loadData)
       .catch((requestError) => { if (active) setError(requestError.response?.data?.error || "Entry booking information could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
