@@ -8,6 +8,7 @@ from ..models.loan import serialize_loan
 
 class LoanService:
     LOAN_PERIOD_DAYS = 14
+    MAX_ACTIVE_LOANS = 5
 
     def __init__(self, repository):
         self.repository = repository
@@ -16,6 +17,8 @@ class LoanService:
         student = self.repository.find_active_student(student_id)
         if student is None:
             raise LookupError("Active student account not found.")
+        if self.repository.count_active_loans(student["_id"]) >= self.MAX_ACTIVE_LOANS:
+            raise ValueError("This student has reached the maximum of five active loans.")
         copy = self.repository.find_copy(copy_id)
         if copy is None:
             raise LookupError("Book copy not found.")
