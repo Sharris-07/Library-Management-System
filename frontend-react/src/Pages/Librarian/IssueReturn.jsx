@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Table from "../../components/common/Table";
 import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
@@ -14,7 +14,6 @@ const isOverdue = (loan) => loan.status === "ACTIVE" && new Date(loan.due_at) < 
 
 function IssueReturn() {
   const [tab, setTab] = useState("issue");
-  const [books, setBooks] = useState([]);
   const [copies, setCopies] = useState([]);
   const [loans, setLoans] = useState([]);
   const [studentId, setStudentId] = useState("");
@@ -24,7 +23,7 @@ function IssueReturn() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     const [bookResponse, loanResponse] = await Promise.all([
       api.get("/books", { params: { limit: 100 } }),
       api.get("/loans", { params: { status: "ACTIVE" } }),
@@ -34,13 +33,12 @@ function IssueReturn() {
       const response = await api.get(`/books/${book.id}`);
       return response.data.book;
     }));
-    setBooks(detailRows);
     setCopies(detailRows.flatMap((book) => (book.copies ?? []).map((copy) => ({
       ...copy,
       book_title: book.title,
     }))));
     setLoans(loanResponse.data.loans ?? []);
-  };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -49,7 +47,7 @@ function IssueReturn() {
       .catch((err) => { if (active) setError(err.response?.data?.error || "Circulation data could not be loaded."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [loadData]);
 
   const availableCopies = useMemo(() => copies.filter((copy) => copy.status === "AVAILABLE"), [copies]);
 
