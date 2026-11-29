@@ -40,6 +40,12 @@ Implementation status means code has been added; it does not mean the final inte
 6. Review security boundaries, audit coverage, error handling, setup instructions and known limitations.
 7. Freeze features; only fix release-blocking defects before submission.
 
+## 6. Security review findings
+
+- Current session authentication uses HttpOnly cookies and a strict CORS allowlist, with SameSite=Lax by default.
+- A dedicated CSRF-token mechanism is not implemented. Do not deploy this academic branch for real institutional use until CSRF protection is added and HTTPS-only Secure cookies are configured (`SESSION_COOKIE_SECURE=1`).
+- The current application is an academic demonstrator; production deployment also requires institutional privacy/security review, monitoring, backups and operational ownership.
+
 ## 4. Quality and safety gates
 
 - Never commit `.env`, Atlas credentials, passwords or private keys.
