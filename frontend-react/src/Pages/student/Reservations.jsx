@@ -34,7 +34,7 @@ function Reservations() {
     setError("");
     setNotice("");
     try {
-      const response = await api.post(\`/reservations/${reservation.id}/cancel\`);
+      const response = await api.post(`/reservations/${reservation.id}/cancel`);
       await loadReservations();
       setNotice(response.data.message || "Reservation cancelled.");
     } catch (err) {
