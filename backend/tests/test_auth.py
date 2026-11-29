@@ -149,6 +149,12 @@ def test_logout_clears_session(client, monkeypatch):
 
 
 def test_role_protection_rejects_student_for_admin_route(app, client, monkeypatch):
+    @app.get("/api/test-admin-only")
+    @roles_required("ADMIN")
+    def admin_only():
+        from flask import jsonify
+        return jsonify({"ok": True})
+
     install_fake_database(monkeypatch)
     client.post("/api/auth/register", json={
         "full_name": "Test Student",
@@ -159,12 +165,6 @@ def test_role_protection_rejects_student_for_admin_route(app, client, monkeypatc
         "email": "student@example.com",
         "password": "secure-pass-123",
     })
-
-    @app.get("/api/test-admin-only")
-    @roles_required("ADMIN")
-    def admin_only():
-        from flask import jsonify
-        return jsonify({"ok": True})
 
     response = client.get("/api/test-admin-only")
     assert response.status_code == 403
