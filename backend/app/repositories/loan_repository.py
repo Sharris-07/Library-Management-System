@@ -9,6 +9,7 @@ class LoanRepository:
         self.loans = database["loans"]
         self.copies = database["book_copies"]
         self.users = database["users"]
+        self.settings = database["system_settings"]
 
     @staticmethod
     def object_id(value):
@@ -16,6 +17,11 @@ class LoanRepository:
             return ObjectId(value)
         except (InvalidId, TypeError):
             return None
+
+    def loan_period_days(self):
+        setting = self.settings.find_one({"key": "loan_period_days"})
+        value = setting.get("value") if setting else None
+        return value if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 90 else 14
 
     def find_active_student(self, user_id):
         oid = self.object_id(user_id)
