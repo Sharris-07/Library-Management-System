@@ -111,6 +111,21 @@ def test_admin_can_create_librarian_account(client, monkeypatch):
     assert stored["password_hash"] != "new-password-123"
 
 
+def test_staff_password_must_be_at_least_twelve_characters(client, monkeypatch):
+    database = install_database(monkeypatch)
+    add_account(database, "ADMIN", "admin@example.com")
+    login(client, "admin@example.com")
+
+    response = client.post("/api/users/staff", json={
+        "full_name": "Short Password",
+        "email": "short@example.com",
+        "password": "short123",
+        "role": "RECEPTION",
+    })
+
+    assert response.status_code == 400
+    assert "12 characters" in response.get_json()["error"]
+
 def test_student_cannot_list_or_create_staff(client, monkeypatch):
     database = install_database(monkeypatch)
     add_account(database, "STUDENT", "student@example.com")
