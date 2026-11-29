@@ -94,6 +94,8 @@ class BookReservationService:
         student = self.repository.find_active_student(str(reservation["user_id"]))
         if student is None:
             raise LookupError("The student account is no longer active.")
+        if self.repository.count_active_loans(student["_id"]) >= 5:
+            raise ValueError("This student has reached the maximum of five active loans.")
         staff_oid = self.repository.object_id(staff_id)
         if staff_oid is None:
             raise ValueError("Invalid staff account.")
@@ -117,6 +119,7 @@ class BookReservationService:
             self.repository.restore_copy_reserved(copy["_id"], now)
             raise
         return {"reservation": serialize_reservation(fulfilled), "loan": serialize_loan(loan)}
+
     def allocate_next(self, book_id):
         book = self.repository.find_book(book_id)
         if book is None:
