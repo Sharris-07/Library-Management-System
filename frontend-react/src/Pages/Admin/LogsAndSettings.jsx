@@ -19,12 +19,14 @@ function actionCategory(action) {
   if (action.includes("PAYMENT") || action.includes("FINE")) return "Payment";
   if (action.includes("BOOK_ISSUED")) return "Issued";
   if (action.includes("BOOK_RETURNED")) return "Returned";
+  if (action.includes("ENTRY_BOOKING")) return "Booking";
+  if (action.includes("RESERVATION") || action.includes("BOOK_RESERVED")) return "Reservation";
   if (action.includes("BOOK_CREATED") || action.includes("BOOK_COPY")) return "Catalogue";
   if (action.includes("SETTING")) return "Settings";
   return "Other";
 }
 
-const ACTION_FILTERS = ["All", "Issued", "Returned", "Payment", "Catalogue", "Account", "Settings", "Other"];
+const ACTION_FILTERS = ["All", "Issued", "Returned", "Payment", "Catalogue", "Account", "Booking", "Reservation", "Settings", "Other"];
 
 const ACTION_BADGE = {
   Issued: "borrowed",
@@ -34,6 +36,8 @@ const ACTION_BADGE = {
   Account: "inactive",
   Settings: "default",
   Other: "default",
+  Booking: "default",
+  Reservation: "reserved",
 };
 
 const LOG_COLUMNS = [
