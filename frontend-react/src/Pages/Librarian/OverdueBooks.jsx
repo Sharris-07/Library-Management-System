@@ -20,6 +20,7 @@ const daysLate = (dueAt) => Math.max(0, Math.floor((Date.now() - new Date(dueAt)
 
 function OverdueBooks() {
   const [loans, setLoans] = useState([]);
+  const [returnedLoans, setReturnedLoans] = useState([]);
   const [fines, setFines] = useState([]);
   const [query, setQuery] = useState("");
   const [paying, setPaying] = useState(null);
@@ -30,11 +31,13 @@ function OverdueBooks() {
   const [notice, setNotice] = useState("");
 
   const loadData = useCallback(async () => {
-    const [loanResponse, fineResponse] = await Promise.all([
+    const [loanResponse, returnedResponse, fineResponse] = await Promise.all([
       api.get("/loans", { params: { status: "ACTIVE" } }),
+      api.get("/loans", { params: { status: "RETURNED" } }),
       api.get("/fines"),
     ]);
     setLoans(loanResponse.data.loans ?? []);
+    setReturnedLoans(returnedResponse.data.loans ?? []);
     setFines(fineResponse.data.fines ?? []);
   }, []);
 
@@ -50,7 +53,7 @@ function OverdueBooks() {
   const overdueLoans = useMemo(() => {
     const text = query.trim().toLowerCase();
     return loans.filter((loan) => daysLate(loan.due_at) > 0)
-      .filter((loan) => !text || loan.user_id.toLowerCase().includes(text) || loan.copy_id.toLowerCase().includes(text));
+      .filter((loan) => !text || loan.user_id.toLowerCase().includes(text) || loan.copy_id.toLowerCase().includes(text) || (loan.book_title || "").toLowerCase().includes(text) || (loan.accession_number || "").toLowerCase().includes(text));
   }, [loans, query]);
 
   const visibleFines = useMemo(() => {
@@ -59,6 +62,21 @@ function OverdueBooks() {
       .filter((fine) => !text || fine.user_id.toLowerCase().includes(text) || fine.loan_id.toLowerCase().includes(text));
   }, [fines, query]);
 
+  const unassessedReturned = returnedLoans.filter((loan) => {
+    const returnedLate = loan.returned_at && new Date(loan.returned_at) > new Date(loan.due_at);
+    return returnedLate && !fines.some((fine) => fine.loan_id === loan.id);
+  });
+
+  const assessFine = async (loan) => {
+    setSubmitting(true); setError(""); setNotice("");
+    try {
+      const response = await api.post("/loans/" + loan.id + "/fine");
+      setNotice(response.data.message || "Overdue fine assessed.");
+      await loadData();
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || "Fine could not be assessed.");
+    } finally { setSubmitting(false); }
+  };
   const outstandingTotal = fines.reduce((sum, fine) => sum + (fine.outstanding_amount_cents || 0), 0);
 
   const submitPayment = async () => {
@@ -88,8 +106,8 @@ function OverdueBooks() {
   };
 
   const overdueColumns = [
-    { key: "user_id", header: "Student ID", render: (row) => <span className="font-mono text-xs">{row.user_id}</span> },
-    { key: "copy_id", header: "Physical copy ID", render: (row) => <span className="font-mono text-xs">{row.copy_id}</span> },
+    { key: "user_id", header: "Student reference", render: (row) => <span className="font-mono text-xs">{row.user_id.slice(-8)}</span> },
+    { key: "copy_id", header: "Book / Copy", render: (row) => <div><p className="font-medium">{row.book_title || "Book copy"}</p><p className="text-xs text-taupe">{row.accession_number || row.copy_id.slice(-8)}</p></div> },
     { key: "due_at", header: "Due date", render: (row) => formatDate(row.due_at) },
     { key: "days", header: "Days overdue", render: (row) => <Badge status="overdue">{daysLate(row.due_at)} days</Badge> },
     { key: "fine", header: "Fine status", render: () => <span className="text-xs text-taupe">Assessed after return</span> },
@@ -97,7 +115,7 @@ function OverdueBooks() {
 
   const fineColumns = [
     { key: "user_id", header: "Student ID", render: (row) => <span className="font-mono text-xs">{row.user_id}</span> },
-    { key: "loan_id", header: "Loan ID", render: (row) => <span className="font-mono text-xs">{row.loan_id}</span> },
+    { key: "loan_id", header: "Book / Loan", render: (row) => { const loan = returnedLoans.find((item) => item.id === row.loan_id); return <div><p className="font-medium">{loan?.book_title || "Book loan"}</p><p className="text-xs text-taupe">{loan?.accession_number || row.loan_id.slice(-8)}</p></div>; } },
     { key: "days_overdue", header: "Days overdue" },
     { key: "assessed_amount_cents", header: "Assessed", render: (row) => money(row.assessed_amount_cents) },
     { key: "outstanding_amount_cents", header: "Outstanding", render: (row) => money(row.outstanding_amount_cents) },
@@ -141,6 +159,21 @@ function OverdueBooks() {
             <h2 className="text-xl font-semibold text-cocoa">Active overdue loans</h2>
             <Table columns={overdueColumns} data={overdueLoans} emptyMessage="There are no active overdue loans." />
             <p className="text-xs text-taupe">The backend assesses a fine only after a loan is returned. Active overdue loans are listed separately and are not assigned a fabricated fine amount.</p>
+          </section>
+          <section className="space-y-3">
+            <h2 className="text-xl font-semibold text-cocoa">Returned overdue loans awaiting fine assessment</h2>
+            <Table
+              columns={[
+                { key: "book_title", header: "Book", render: (row) => <div><p className="font-medium">{row.book_title || "Book copy"}</p><p className="text-xs text-taupe">{row.accession_number || row.copy_id.slice(-8)}</p></div> },
+                { key: "user_id", header: "Student reference", render: (row) => row.user_id.slice(-8) },
+                { key: "returned_at", header: "Returned", render: (row) => formatDate(row.returned_at) },
+                { key: "days", header: "Days late", render: (row) => <Badge status="overdue">{Math.floor((new Date(row.returned_at) - new Date(row.due_at)) / 86400000)} days</Badge> },
+                { key: "action", header: "Action", render: (row) => <Button size="sm" variant="gold" disabled={submitting} loading={submitting} onClick={() => assessFine(row)}>Assess fine</Button> },
+              ]}
+              data={unassessedReturned}
+              emptyMessage="No returned overdue loans are awaiting fine assessment."
+            />
+            <p className="text-xs text-taupe">Fine assessment is a staff-controlled action and uses the daily rate currently stored in System Settings.</p>
           </section>
           <section className="space-y-3">
             <h2 className="text-xl font-semibold text-cocoa">Assessed fines</h2>
