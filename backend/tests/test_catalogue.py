@@ -60,6 +60,14 @@ class Collection:
                 return dict(document)
         return None
 
+    def update_one(self, query, update):
+        for document in self.documents:
+            if self._matches(document, query):
+                document.update(update.get("$set", {}))
+                for field in update.get("$unset", {}):
+                    document.pop(field, None)
+                break
+
     def insert_one(self, document):
         saved = dict(document)
         if "_id" not in saved:
@@ -160,3 +168,28 @@ def test_catalogue_search_matches_title(client, monkeypatch):
     response = client.get("/api/books?q=database")
     assert response.status_code == 200
     assert len(response.get_json()["books"]) == 1
+
+
+def test_librarian_can_update_catalogue_metadata(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    login_as_librarian(client, database)
+    created = client.post("/api/books", json={"title": "Old Title", "authors": ["Old Author"], "publisher": "Old Publisher"})
+    book_id = created.get_json()["book"]["id"]
+
+    response = client.patch(f"/api/books/{book_id}", json={
+        "title": "Updated Title", "authors": ["New Author"], "publisher": "", "category": "Databases",
+    })
+
+    assert response.status_code == 200
+    assert response.get_json()["book"]["title"] == "Updated Title"
+    stored = database["books"].find_one({"_id": ObjectId(book_id)})
+    assert stored["authors"] == ["New Author"]
+    assert "publisher" not in stored
+
+
+def test_student_cannot_update_catalogue_metadata(client, monkeypatch):
+    fake_database(monkeypatch)
+    client.post("/api/auth/register", json={"full_name": "Regular Student", "email": "update-student@example.com", "password": "secure-password"})
+    client.post("/api/auth/login", json={"email": "update-student@example.com", "password": "secure-password"})
+    response = client.patch("/api/books/" + str(ObjectId()), json={"title": "Changed", "authors": ["Author"]})
+    assert response.status_code == 403
