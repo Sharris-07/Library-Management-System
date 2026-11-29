@@ -48,7 +48,7 @@ function Catalogue() {
     setDetailsLoading(true);
     setError("");
     try {
-      const response = await api.get(\`/books/\${book.id}\`);
+      const response = await api.get(\`/books/${book.id}\`);
       setSelected(response.data.book);
     } catch (err) {
       setError(err.response?.data?.error || "Book details could not be loaded.");
@@ -62,7 +62,7 @@ function Catalogue() {
     setActionLoading(true);
     setError("");
     try {
-      const response = await api.post(\`/books/\${selected.id}/reservations\`);
+      const response = await api.post(\`/books/${selected.id}/reservations\`);
       setNotice(response.data.message || "Reservation added to the waiting queue.");
       setSelected(null);
     } catch (err) {
@@ -87,7 +87,7 @@ function Catalogue() {
       <div className="flex flex-wrap gap-2">
         {categories.map((name) => (
           <button key={name} type="button" onClick={() => setCategory(name)}
-            className={\`rounded-full border px-4 py-1.5 text-sm font-medium transition \${category === name ? "border-brass bg-cocoa text-gold-light shadow-brass" : "border-brass/40 bg-white/60 text-cocoa hover:bg-caramel/20"}\`}>
+            className={\`rounded-full border px-4 py-1.5 text-sm font-medium transition ${category === name ? "border-brass bg-cocoa text-gold-light shadow-brass" : "border-brass/40 bg-white/60 text-cocoa hover:bg-caramel/20"}\`}>
             {name}
           </button>
         ))}
@@ -99,7 +99,7 @@ function Catalogue() {
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {visibleBooks.map((book) => (
             <article key={book.id} className="flex flex-col overflow-hidden rounded-xl border border-brass/40 bg-white/70 shadow-soft transition hover:-translate-y-1 hover:shadow-brass">
-              <div className={\`flex h-36 items-center justify-center bg-gradient-to-br \${COVER_STYLES[book.category] || "from-cocoa to-mocha"}\`}>
+              <div className={\`flex h-36 items-center justify-center bg-gradient-to-br ${COVER_STYLES[book.category] || "from-cocoa to-mocha"}\`}>
                 <span className="font-display text-5xl font-bold text-gold-light">{book.title?.charAt(0) || "B"}</span>
               </div>
               <div className="flex flex-1 flex-col p-4">
@@ -130,7 +130,7 @@ function Catalogue() {
               <dt className="text-taupe">Category</dt><dd className="col-span-2 font-medium">{selected.category || "—"}</dd>
               <dt className="text-taupe">Publisher</dt><dd className="col-span-2 font-medium">{selected.publisher || "—"}</dd>
               <dt className="text-taupe">ISBN</dt><dd className="col-span-2 font-medium">{selected.isbn || "—"}</dd>
-              <dt className="text-taupe">Availability</dt><dd className="col-span-2"><Badge status={selected.availability?.available_copies > 0 ? "available" : "borrowed"}>{selected.availability ? \`\${selected.availability.available_copies} of \${selected.availability.total_copies} available\` : "Not available"}</Badge></dd>
+              <dt className="text-taupe">Availability</dt><dd className="col-span-2"><Badge status={selected.availability?.available_copies > 0 ? "available" : "borrowed"}>{selected.availability ? \`${selected.availability.available_copies} of ${selected.availability.total_copies} available\` : "Not available"}</Badge></dd>
             </dl>
             {selected.availability?.available_copies > 0 && <p className="rounded-lg bg-caramel/20 p-3 text-taupe">A copy is available. Visit the library desk and ask a librarian to issue it to your account.</p>}
             {selected.availability?.total_copies === 0 && <p className="rounded-lg bg-caramel/20 p-3 text-taupe">No physical copies have been registered for this title yet.</p>}
