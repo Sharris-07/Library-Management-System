@@ -37,19 +37,20 @@ function History() {
     const text = query.trim().toLowerCase();
     return loans.map((loan) => ({
       id: loan.id,
-      copy: loan.copy_id || "",
+      title: loan.book_title || "Book copy",
+      copy: loan.accession_number || loan.copy_id || "",
       borrowed: formatDate(loan.borrowed_at),
       due: formatDate(loan.due_at),
       returned: formatDate(loan.returned_at),
       status: loan.status === "RETURNED" ? "returned" : isOverdue(loan) ? "overdue" : "active",
     })).filter((loan) =>
       (tab === "all" || loan.status === tab) &&
-      (!text || loan.copy.toLowerCase().includes(text))
+      (!text || loan.title.toLowerCase().includes(text) || loan.copy.toLowerCase().includes(text))
     );
   }, [loans, query, tab]);
 
   const columns = [
-    { key: "copy", header: "Copy reference", render: (row) => <span className="font-medium">{row.copy || "—"}</span> },
+    { key: "title", header: "Book", render: (row) => <div><p className="font-medium">{row.title}</p><p className="text-xs text-taupe">{row.copy || "—"}</p></div> },
     { key: "borrowed", header: "Borrowed On" },
     { key: "due", header: "Due Date" },
     { key: "returned", header: "Returned On" },
@@ -72,13 +73,13 @@ function History() {
             </button>
           ))}
         </div>
-        <div className="w-full md:max-w-xs"><SearchBar value={query} onChange={setQuery} placeholder="Search copy reference" /></div>
+        <div className="w-full md:max-w-xs"><SearchBar value={query} onChange={setQuery} placeholder="Search book title or copy" /></div>
       </div>
       {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
       {loading ? <Loader message="Loading borrowing history..." /> : (
         <>
           <Table columns={columns} data={rows} emptyMessage="No loan records match your selection." />
-          <p className="text-xs text-taupe">Loan API records currently include copy IDs, not book titles. The UI shows the real copy reference to avoid inventing titles.</p>
+          <p className="text-xs text-taupe">Book titles and accession numbers are resolved from each physical-copy record.</p>
         </>
       )}
     </div>
