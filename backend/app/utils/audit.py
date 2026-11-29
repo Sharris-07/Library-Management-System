@@ -29,6 +29,7 @@ ACTION_NAMES = {
     "book_reservations.reserve_book": "BOOK_RESERVED",
     "book_reservations.cancel_reservation": "BOOK_RESERVATION_CANCELLED",
     "book_reservations.allocate_next_reservation": "RESERVATION_COPY_ALLOCATED",
+    "book_reservations.fulfill_reservation": "RESERVATION_FULFILLED",
     "fines.assess_fine": "FINE_ASSESSED",
     "fines.record_payment": "FINE_PAYMENT_RECORDED",
     "fines.waive_fine": "FINE_WAIVED",
@@ -94,7 +95,7 @@ def record_successful_mutation(response):
             "ENTRY_BOOKING_CHECKED_IN": "BOOKING", "ENTRY_BOOKING_NO_SHOW": "BOOKING",
             "BOOK_ISSUED": "LOAN", "BOOK_RETURNED": "LOAN",
             "BOOK_RESERVED": "BOOK_RESERVATION", "BOOK_RESERVATION_CANCELLED": "BOOK_RESERVATION",
-            "RESERVATION_COPY_ALLOCATED": "BOOK_RESERVATION",
+            "RESERVATION_COPY_ALLOCATED": "BOOK_RESERVATION", "RESERVATION_FULFILLED": "BOOK_RESERVATION",
             "FINE_ASSESSED": "FINE", "FINE_PAYMENT_RECORDED": "PAYMENT", "FINE_WAIVED": "FINE",
         }[action]
 
