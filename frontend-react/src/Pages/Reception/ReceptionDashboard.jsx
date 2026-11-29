@@ -66,7 +66,7 @@ function ReceptionDashboard() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadSlots(), loadFines()])
+    Promise.resolve().then(() => Promise.all([loadSlots(), loadFines()]))
       .catch((requestError) => {
         if (active) setError(requestError.response?.data?.error || "Entry slots could not be loaded.");
       })
@@ -76,11 +76,8 @@ function ReceptionDashboard() {
 
   useEffect(() => {
     let active = true;
-    if (!selectedSlotId) {
-      setBookings([]);
-      return () => { active = false; };
-    }
-    loadBookings(selectedSlotId).catch((requestError) => {
+    if (!selectedSlotId) return () => { active = false; };
+    Promise.resolve().then(() => loadBookings(selectedSlotId)).catch((requestError) => {
       if (active) setError(requestError.response?.data?.error || "Bookings could not be loaded.");
     });
     return () => { active = false; };
