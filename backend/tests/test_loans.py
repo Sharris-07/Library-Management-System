@@ -174,7 +174,7 @@ def test_student_cannot_issue_or_return_books(client, monkeypatch):
     })
 
     response = client.post("/api/loans/issue", json={
-        "student_id": student_id, "copy_id": copy_id,
+        "student_id": student_id, "copy_id": str(copy_id),
     })
     assert response.status_code == 403
     response = client.get("/api/loans")
