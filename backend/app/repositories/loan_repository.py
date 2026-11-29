@@ -10,6 +10,7 @@ class LoanRepository:
         self.copies = database["book_copies"]
         self.users = database["users"]
         self.settings = database["system_settings"]
+        self.books = database["books"]
 
     @staticmethod
     def object_id(value):
@@ -32,6 +33,10 @@ class LoanRepository:
     def find_copy(self, copy_id):
         oid = self.object_id(copy_id)
         return self.copies.find_one({"_id": oid}) if oid else None
+
+    def find_book(self, book_id):
+        oid = self.object_id(book_id)
+        return self.books.find_one({"_id": oid}) if oid else None
 
     def mark_copy_on_loan(self, copy_id, now):
         oid = self.object_id(copy_id)
