@@ -45,7 +45,7 @@ React communicates only with Flask. The browser never connects directly to Mongo
 4. Create the repository-root `.env` file and configure MongoDB Atlas credentials.
 5. Initialize the database from the repository root:
 
-   `python -m backend.init_db`
+   `cd backend` then `python init_db.py`, then return to the repository root with `cd ..`
 
 6. Create the first administrator if one does not already exist:
 
@@ -57,7 +57,7 @@ React communicates only with Flask. The browser never connects directly to Mongo
 
 8. Start Flask from the repository root:
 
-   `python -m backend.run`
+   `cd backend` then `python run.py`
 
 The API runs locally on port 5000. The health endpoint is `http://127.0.0.1:5000/api/health`.
 
