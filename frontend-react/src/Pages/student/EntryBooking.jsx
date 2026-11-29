@@ -91,7 +91,7 @@ function EntryBooking() {
                     <p className="mt-1 text-sm text-taupe">Ends {formatDate(slot.ends_at)}</p>
                     <p className="mt-3 text-sm font-medium">{slot.available_places} of {slot.capacity} places available</p>
                     <div className="mt-3 h-2 overflow-hidden rounded-full bg-taupe/20"><div className="h-full rounded-full bg-gold-gradient" style={{ width: `${Math.min(100, (slot.booked_count / slot.capacity) * 100)}%` }} /></div>
-                    <Button className="mt-4" block variant="gold" disabled={alreadyBooked || slot.available_places < 1 || Boolean(busyId)} loading={busyId === slot.id} onClick={() => bookSlot(slot)}>{alreadyBooked ? "Already booked" : "Book this slot"}</Button>
+                    <Button className="mt-4" fullWidth variant="gold" disabled={alreadyBooked || slot.available_places < 1 || Boolean(busyId)} loading={busyId === slot.id} onClick={() => bookSlot(slot)}>{alreadyBooked ? "Already booked" : "Book this slot"}</Button>
                   </article>
                 );
               })}
