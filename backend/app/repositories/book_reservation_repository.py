@@ -46,7 +46,7 @@ class BookReservationRepository:
     def list_queue(self, book_id):
         return list(self.reservations.find({
             "book_id": book_id, "status": "WAITING",
-        }).sort([("requested_at", ASCENDING), ("_id", ASCENDING)]))
+        }).sort("requested_at", ASCENDING))
 
     def find_available_copy(self, book_id):
         return self.copies.find_one({"book_id": book_id, "status": "AVAILABLE"})
