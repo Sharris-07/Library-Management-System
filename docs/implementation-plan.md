@@ -1,89 +1,56 @@
-# Implementation Plan
+# Implementation and Release Plan
 
 **Academic delivery target:** Tuesday, 1 December 2026.
 
-## 1. Deadline strategy
+## 1. Delivery strategy
 
-The remaining time is limited. Prioritize a stable, reproducible academic demonstrator and do not claim future functionality as complete.
+The target is a stable academic demonstrator with explainable code, role-separated workflows, repeatable setup and a complete end-to-end demonstration. The integration branch is the release candidate; `main` and the original feature branches remain unchanged until the team reviews and accepts the integration.
 
-### Must be complete before submission
-1. Flask application starts with documented configuration.
-2. MongoDB Atlas connection works using a local, uncommitted .env file.
-3. All seven domain collections, validators and required indexes are initialized.
-4. Backend automated tests pass.
-5. The team can demonstrate the implemented workflow end to end.
-6. README, API documentation and known limitations match the actual code.
+## 2. Implementation status
 
-### Stretch goals, only after the above pass
-- Authentication and role authorization.
-- Student entry-slot booking and cancellation.
-- Reception roster and check-in.
-- React integration for implemented endpoints.
-- Catalogue and circulation operations.
+| Workstream | Implementation status | Final verification still required |
+|---|---|---|
+| MongoDB Atlas foundation | 12 domain collections, validators and indexes defined | Confirm clean setup and Atlas data integrity |
+| Authentication and RBAC | Student registration, shared login, session restore/logout, role checks | Full role-boundary regression |
+| Administrator provisioning | First-admin CLI, staff creation, account activation/deactivation | Full administrator workflow regression |
+| Student catalogue | Live search, category filter, details, availability and reservations | Browser workflow and edge cases |
+| Student circulation | Live dashboard, loans/history, fines and book reservations | Complete student lifecycle |
+| Student entry booking | Browse future slots, book, view history, cancel | Capacity and time-window checks |
+| Reception | Slot roster, attendance check-in/no-show and cash fine payments | Reception role regression |
+| Librarian catalogue | Create titles and physical copies | Data validation and copy lifecycle |
+| Librarian circulation | Issue/return, overdue tracking and fine handling | End-to-end loan/fine flow |
+| Reservation queue | FIFO allocation, pickup hold, pickup fulfillment into a loan | Full reservation lifecycle |
+| Librarian member directory | Live active student lookup and borrowing counts | Privacy/access checks |
+| Entry-slot administration | Create, open, close and cancel future slots | Timezone/capacity checks |
+| Administrator dashboard | Live counts, borrowing trend, category distribution and recent audit events | Validate aggregation against records |
+| Audit logs | Real mutation events and staff/admin query | Confirm audit coverage |
+| System settings | Persistent loan duration and daily fine rate | Confirm settings affect new transactions |
+| Demo data | Idempotent seed script for library, books, copies and future slots | Run once in development DB |
+| Documentation | README, API contract, account provisioning and demo-data guide updated | Final code/documentation consistency review |
 
-A feature is not complete merely because its UI, schema or API is documented. It requires working code and tests.
+Implementation status means code has been added; it does not mean the final integrated version has passed the release test suite.
 
-## 2. Progress overview
+## 3. Remaining release work
 
-| Workstream | Status on this branch |
-|---|---|
-| Product and architecture baseline | Defined |
-| Seven MongoDB collection validators | Added; Atlas verification pending |
-| Thirteen MongoDB indexes | Added; Atlas verification pending |
-| Environment configuration | Updated; local credentials/Atlas verification pending |
-| Database setup script | Updated; execution pending |
-| Automated schema/configuration tests | Added; execution pending |
-| Authentication | Not implemented |
-| Entry booking services/routes | Not implemented |
-| Reception check-in | Not implemented |
-| Catalogue and circulation services | Not implemented |
-| React integration | Not completed |
-| End-to-end tests | Not implemented |
+1. Finish any remaining UI/API gaps and ensure every role has working navigation.
+2. Review all new backend and frontend changes for API contract mismatches and React lint issues.
+3. Complete backend and frontend regression tests after feature work is frozen.
+4. Seed the development database with demonstration catalogue records and create student accounts through the UI.
+5. Execute the full student → librarian → reception → administrator demonstration sequence.
+6. Review security boundaries, audit coverage, error handling, setup instructions and known limitations.
+7. Freeze features; only fix release-blocking defects before submission.
 
-## 3. Work schedule
+## 4. Quality and safety gates
 
-### Saturday — foundation and verification
-- Set up a least-privilege Atlas development user and network access.
-- Generate .env using backend/setup_env.py.
-- Run database initialization against the development database.
-- Inspect all seven collections and thirteen indexes in Atlas.
-- Run pytest and resolve failures.
-- Confirm .env is ignored by Git and no credentials are present in tracked files.
-
-### Sunday — minimum working vertical slice
-- Implement authentication and server-side role checks.
-- Implement entry-slot availability and student booking.
-- Use an atomic capacity update and MongoDB transaction.
-- If the Atlas deployment does not support transactions, do not ship a non-atomic booking workaround. Demonstrate the database foundation and document the limitation instead.
-- Add tests for authorization, duplicate bookings and full capacity.
-
-### Monday — staff flow and UI integration
-- Implement staff booking roster and check-in.
-- Align React API base URL, cookie credentials, CSRF and response shapes.
-- Connect only the screens backed by tested endpoints.
-- Run a complete local demonstration.
-
-### Tuesday — freeze
-- Run the full backend test suite.
-- Verify setup from a clean environment.
-- Check secrets, role boundaries and error handling.
-- Prepare the demo script, screenshots and known-limitations list.
-- Freeze features; only fix release-blocking defects.
-
-## 4. Quality gates
-
-- Never commit .env, Atlas credentials, passwords or private keys.
-- Use separate development and test databases.
-- Do not use the development database for destructive tests.
+- Never commit `.env`, Atlas credentials, passwords or private keys.
+- Use separate development and test databases. Do not run destructive tests against development or production data.
 - Derive user identity and role from authenticated server-side state.
-- Enforce booking capacity atomically in the database.
-- Keep main unchanged until review and acceptance tests pass.
-- Do not claim features as implemented without executable tests.
+- Enforce slot capacity atomically in MongoDB.
+- Preserve physical-copy and loan state consistency through issue, return and reservation pickup.
+- Never display sample metrics as live system data.
+- Keep `main` unchanged until review and explicit merge approval.
+- A feature is release-ready only after its executable tests and end-to-end workflow pass.
 
-## 5. Decisions still required
+## 5. Academic pilot limitations
 
-Confirm first-admin provisioning, registration policy, CSRF mechanism, catalogue visibility, opening hours and exception dates, slot duration, booking horizon, arrival capacity, cancellation cutoff, check-in grace period, no-show handling, walk-ins, loan duration and maximum active loans.
-
-## 6. Pilot limitations
-
-A successful academic demonstration is not institutional deployment approval. A real SRH pilot additionally requires institutional ownership, privacy/security review, production hosting, monitoring, backups and recovery, accessibility checks, support ownership and any required integration approvals.
+This is an academic demonstrator, not an approved institutional production deployment. A real SRH pilot additionally requires institutional ownership, privacy/security review, production hosting, monitoring, backups and recovery, accessibility checks, support ownership and any required integration approvals.
