@@ -13,6 +13,10 @@ class Cursor:
         self.documents.sort(key=lambda item: item.get(field), reverse=direction < 0)
         return self
 
+    def limit(self, count):
+        self.documents = self.documents[:count]
+        return self
+
     def __iter__(self):
         return iter(self.documents)
 
@@ -218,3 +222,24 @@ def test_slot_creation_requires_staff_role(client, monkeypatch):
     register_and_login(client, database, "student-create@example.com")
     response = client.post("/api/entry-slots", json=future_slot_payload(library_id))
     assert response.status_code == 403
+
+
+def test_reception_can_view_slot_roster_with_student_details(client, monkeypatch):
+    database = fake_database(monkeypatch)
+    library_id = create_library(database)
+    slot_id = create_slot_as_staff(client, database, library_id)
+    student_id = register_and_login(client, database, "roster-student@example.com")
+    booking = client.post(f"/api/entry-slots/{slot_id}/bookings").get_json()["booking"]
+    client.post("/api/auth/logout")
+    register_and_login(client, database, "roster-reception@example.com", "RECEPTION")
+
+    slots = client.get("/api/entry-slots/manage")
+    roster = client.get(f"/api/entry-slots/{slot_id}/bookings")
+
+    assert slots.status_code == 200
+    assert slots.get_json()["slots"][0]["id"] == slot_id
+    assert roster.status_code == 200
+    member = roster.get_json()["bookings"][0]["member"]
+    assert roster.get_json()["bookings"][0]["id"] == booking["id"]
+    assert member["id"] == student_id
+    assert member["full_name"] == "roster-student"
