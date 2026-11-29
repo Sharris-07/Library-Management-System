@@ -22,6 +22,26 @@ class EntryBookingService:
             raise ValueError(f"{field} must include a timezone.")
         return parsed.astimezone(timezone.utc)
 
+    def staff_slots(self):
+        return [serialize_slot(slot) for slot in self.repository.list_staff_slots()]
+
+    def slot_bookings(self, slot_id):
+        slot = self.repository.find_slot(slot_id)
+        if slot is None:
+            raise LookupError("Entry slot not found.")
+        bookings = []
+        for booking in self.repository.list_slot_bookings(slot_id):
+            member = self.repository.find_user(str(booking["user_id"]))
+            item = serialize_booking(booking)
+            item["member"] = {
+                "id": str(member["_id"]),
+                "full_name": member.get("full_name", "Unknown member"),
+                "email": member.get("email", ""),
+                "student_id": member.get("student_id"),
+            } if member else None
+            bookings.append(item)
+        return {"slot": serialize_slot(slot), "bookings": bookings}
+
     def list_open_slots(self):
         now = datetime.now(timezone.utc)
         return [serialize_slot(slot) for slot in self.repository.list_open_slots(now)]
