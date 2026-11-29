@@ -43,6 +43,7 @@ export const ROUTES = Object.freeze({
   STUDENT_CATALOGUE: "/student/catalogue",
   STUDENT_HISTORY: "/student/history",
   STUDENT_FINES: "/student/fines",
+  STUDENT_RESERVATIONS: "/student/reservations",
 
   RECEPTION_DASHBOARD: "/reception/dashboard",
 
