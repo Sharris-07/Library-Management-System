@@ -70,6 +70,44 @@ class CatalogueService:
             raise ValueError("A book with this ISBN already exists.") from exc
         return serialize_book(created)
 
+    def update_book(self, book_id, data):
+        existing = self.repository.find_book(book_id)
+        if existing is None:
+            raise LookupError("Book not found.")
+        title = data.get("title", existing.get("title"))
+        title = title.strip() if isinstance(title, str) else ""
+        authors = data.get("authors", existing.get("authors", []))
+        if isinstance(authors, str):
+            authors = [author.strip() for author in authors.split(",") if author.strip()]
+        if not title:
+            raise ValueError("Book title is required.")
+        if not isinstance(authors, list):
+            raise ValueError("Authors must be provided as a list or comma-separated text.")
+        authors = [author.strip() for author in authors if isinstance(author, str) and author.strip()]
+        if not authors:
+            raise ValueError("At least one author is required.")
+        updates = {"title": title, "authors": authors, "updated_at": datetime.now(timezone.utc)}
+        for field in ("isbn", "publisher", "category", "description", "language"):
+            if field in data:
+                value = data[field]
+                updates[field] = str(value).strip() if value is not None and str(value).strip() else None
+        if "publication_year" in data:
+            year = data["publication_year"]
+            if year in (None, ""):
+                updates["publication_year"] = None
+            else:
+                try:
+                    year = int(year)
+                except (TypeError, ValueError):
+                    raise ValueError("Publication year must be a whole number.")
+                if not 1400 <= year <= datetime.now().year + 1:
+                    raise ValueError("Publication year is outside the accepted range.")
+                updates["publication_year"] = year
+        try:
+            updated = self.repository.update_book(book_id, updates)
+        except DuplicateKeyError as exc:
+            raise ValueError("A book with this ISBN already exists.") from exc
+        return serialize_book(updated) if updated else None
     def add_copy(self, book_id, data):
         book = self.repository.find_book(book_id)
         if book is None:
