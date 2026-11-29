@@ -239,6 +239,25 @@ function ManageBooks() {
         {loading ? <Loader message="Loading catalogue records..." /> : <Table columns={columns} data={visibleBooks} emptyMessage="No books are registered yet." />}
       </section>
       <p className="text-xs text-taupe">Book metadata can be edited without changing physical-copy records. Archiving and deleting catalogue titles are intentionally not exposed because they could invalidate loan and reservation history.</p>
+      <Modal
+        isOpen={Boolean(editingBook)}
+        onClose={() => { if (!saving) setEditingBook(null); }}
+        title="Edit catalogue details"
+        footer={<>
+          <Button variant="secondary" disabled={saving} onClick={() => setEditingBook(null)}>Cancel</Button>
+          <Button variant="gold" loading={saving} disabled={saving} onClick={saveEdit}>Save changes</Button>
+        </>}
+      >
+        <div className="space-y-3">
+          <Input label="Title" value={editForm.title} onChange={(event) => setEditForm((current) => ({ ...current, title: event.target.value }))} required />
+          <Input label="Authors (comma-separated)" value={editForm.authors} onChange={(event) => setEditForm((current) => ({ ...current, authors: event.target.value }))} required />
+          <Input label="ISBN" value={editForm.isbn} onChange={(event) => setEditForm((current) => ({ ...current, isbn: event.target.value }))} />
+          <Input label="Publisher" value={editForm.publisher} onChange={(event) => setEditForm((current) => ({ ...current, publisher: event.target.value }))} />
+          <Input label="Category" value={editForm.category} onChange={(event) => setEditForm((current) => ({ ...current, category: event.target.value }))} />
+          <Input label="Publication year" type="number" min="1400" max="2100" value={editForm.publication_year} onChange={(event) => setEditForm((current) => ({ ...current, publication_year: event.target.value }))} />
+          <p className="text-xs text-taupe">Changes affect the catalogue title only. Existing physical copies, loans and reservations keep their references.</p>
+        </div>
+      </Modal>
     </div>
   );
 }
