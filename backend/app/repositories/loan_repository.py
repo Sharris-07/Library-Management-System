@@ -1,0 +1,76 @@
+"""MongoDB repository for physical-copy circulation."""
+from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo import DESCENDING, ReturnDocument
+
+
+class LoanRepository:
+    def __init__(self, database):
+        self.loans = database["loans"]
+        self.copies = database["book_copies"]
+        self.users = database["users"]
+
+    @staticmethod
+    def object_id(value):
+        try:
+            return ObjectId(value)
+        except (InvalidId, TypeError):
+            return None
+
+    def find_active_student(self, user_id):
+        oid = self.object_id(user_id)
+        if oid is None:
+            return None
+        return self.users.find_one({"_id": oid, "role": "STUDENT", "is_active": True})
+
+    def find_copy(self, copy_id):
+        oid = self.object_id(copy_id)
+        return self.copies.find_one({"_id": oid}) if oid else None
+
+    def mark_copy_on_loan(self, copy_id, now):
+        oid = self.object_id(copy_id)
+        if oid is None:
+            return None
+        return self.copies.find_one_and_update(
+            {"_id": oid, "status": "AVAILABLE"},
+            {"$set": {"status": "ON_LOAN", "updated_at": now}},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    def restore_copy_available(self, copy_id, now):
+        oid = self.object_id(copy_id)
+        if oid is not None:
+            self.copies.update_one(
+                {"_id": oid, "status": "ON_LOAN"},
+                {"$set": {"status": "AVAILABLE", "updated_at": now}},
+            )
+
+    def create_loan(self, document):
+        result = self.loans.insert_one(document)
+        document["_id"] = result.inserted_id
+        return document
+
+    def find_loan(self, loan_id):
+        oid = self.object_id(loan_id)
+        return self.loans.find_one({"_id": oid}) if oid else None
+
+    def close_loan(self, loan_id, staff_id, now):
+        oid = self.object_id(loan_id)
+        staff_oid = self.object_id(staff_id)
+        if oid is None or staff_oid is None:
+            return None
+        return self.loans.find_one_and_update(
+            {"_id": oid, "status": "ACTIVE"},
+            {"$set": {
+                "status": "RETURNED", "returned_at": now,
+                "received_by": staff_oid, "updated_at": now,
+            }},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    def list_user_loans(self, user_id):
+        return list(self.loans.find({"user_id": user_id}).sort("borrowed_at", DESCENDING))
+
+    def list_all_loans(self, status=None):
+        query = {"status": status} if status else {}
+        return list(self.loans.find(query).sort("borrowed_at", DESCENDING))
