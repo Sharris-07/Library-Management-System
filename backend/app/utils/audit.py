@@ -50,10 +50,11 @@ def record_successful_mutation(response):
     """Record successful state-changing API calls without storing request bodies."""
     if not request.path.startswith("/api/") or request.method not in {"POST", "PATCH", "PUT", "DELETE"}:
         return response
-    if response.status_code >= 400 or not request.endpoint:
+    failed_login = request.endpoint == "auth.login" and response.status_code == 401
+    if (response.status_code >= 400 and not failed_login) or not request.endpoint:
         return response
 
-    action = ACTION_NAMES.get(request.endpoint)
+    action = "USER_LOGIN_FAILED" if failed_login else ACTION_NAMES.get(request.endpoint)
     if not action:
         return response
 
@@ -83,7 +84,7 @@ def record_successful_mutation(response):
             entity_id_value = request.endpoint
 
         entity_type = {
-            "USER_REGISTERED": "USER", "USER_LOGGED_IN": "USER", "USER_LOGGED_OUT": "USER",
+            "USER_REGISTERED": "USER", "USER_LOGGED_IN": "USER", "USER_LOGGED_OUT": "USER", "USER_LOGIN_FAILED": "USER",
             "BOOK_CREATED": "BOOK", "BOOK_COPY_CREATED": "BOOK_COPY",
             "ENTRY_SLOT_CREATED": "ENTRY_SLOT", "ENTRY_SLOT_STATUS_CHANGED": "ENTRY_SLOT",
             "ENTRY_BOOKING_CREATED": "BOOKING", "ENTRY_BOOKING_CANCELLED": "BOOKING",
