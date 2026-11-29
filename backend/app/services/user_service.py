@@ -35,6 +35,17 @@ class UserService:
             "created_at": document.get("created_at").isoformat() if document.get("created_at") else None,
         }
 
+    def list_members(self, search=None):
+        """Return active student records only for authorized library staff."""
+        members = [self._public_from_document(row) for row in self.users.list_users("STUDENT", True)]
+        if search:
+            term = search.strip().casefold()
+            members = [member for member in members if term in member["full_name"].casefold()
+                       or term in member["email"].casefold()
+                       or term in str(member.get("student_id") or "").casefold()
+                       or term in member["id"].casefold()]
+        return members
+
     def create_staff(self, full_name, email, password, role):
         full_name = full_name.strip() if isinstance(full_name, str) else ""
         email = email.strip().lower() if isinstance(email, str) else ""
