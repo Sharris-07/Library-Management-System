@@ -22,6 +22,28 @@ def list_entry_slots():
         return jsonify({"error": "Entry slots could not be loaded."}), 500
 
 
+@entry_booking_bp.get("/entry-slots/manage")
+@roles_required("RECEPTION", "LIBRARIAN", "ADMIN")
+def staff_entry_slots():
+    try:
+        return jsonify({"slots": _service().staff_slots()}), 200
+    except Exception:
+        current_app.logger.exception("Staff entry slot listing failed.")
+        return jsonify({"error": "Entry slots could not be loaded."}), 500
+
+
+@entry_booking_bp.get("/entry-slots/<slot_id>/bookings")
+@roles_required("RECEPTION", "LIBRARIAN", "ADMIN")
+def staff_slot_bookings(slot_id):
+    try:
+        return jsonify(_service().slot_bookings(slot_id)), 200
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except Exception:
+        current_app.logger.exception("Entry slot booking list failed.")
+        return jsonify({"error": "Bookings could not be loaded."}), 500
+
+
 @entry_booking_bp.post("/entry-slots")
 @roles_required("LIBRARIAN", "ADMIN")
 def create_entry_slot():
