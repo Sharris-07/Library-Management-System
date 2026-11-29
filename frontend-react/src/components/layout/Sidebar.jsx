@@ -8,6 +8,7 @@ const MENU_ITEMS = {
     { label: "Book Catalogue", path: ROUTES.STUDENT_CATALOGUE },
     { label: "Borrowing History", path: ROUTES.STUDENT_HISTORY },
     { label: "Fines and Due Dates", path: ROUTES.STUDENT_FINES },
+    { label: "My Reservations", path: ROUTES.STUDENT_RESERVATIONS },
   ],
   [ROLES.LIBRARIAN]: [
     { label: "Dashboard", path: ROUTES.LIBRARIAN_DASHBOARD },
