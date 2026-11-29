@@ -48,6 +48,7 @@ The same process can create Reception accounts.
 | GET | `/api/users` | ADMIN | List accounts |
 | POST | `/api/users/staff` | ADMIN | Create LIBRARIAN or RECEPTION |
 | PATCH | `/api/users/{id}/status` | ADMIN | Activate/deactivate an account |
+| POST | `/api/users/{id}/password` | ADMIN | Reset a non-admin account password (minimum 12 characters) |
 | POST | `/api/auth/login` | Public | Sign in for every role |
 | POST | `/api/auth/logout` | Authenticated | End the session |
 | GET | `/api/auth/me` | Authenticated | Restore current session |
