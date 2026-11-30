@@ -1,62 +1,63 @@
-# Implementation and Release Plan
+# Implementation and Release Status
 
-**Academic delivery target:** Tuesday, 1 December 2026.
+**Academic delivery target:** Tuesday, 1 December 2026  
+**Release-candidate branch:** `integration-full-lms`  
+**Status reviewed:** 30 November 2026
 
-## 1. Delivery strategy
+## 1. Implementation scope
 
-The target is a stable academic demonstrator with explainable code, role-separated workflows, repeatable setup and a complete end-to-end demonstration. The integration branch is the release candidate; `main` and the original feature branches remain unchanged until the team reviews and accepts the integration.
+The integration branch contains the complete academic-demonstrator workflows for four roles:
 
-## 2. Implementation status
+- **Student:** registration/login, catalogue search and details, borrowing history, fines, book reservations, and library entry-slot booking/cancellation.
+- **Reception:** entry-slot roster, student check-in/no-show recording, and cash fine payments.
+- **Librarian:** catalogue and physical-copy management, member lookup, entry-slot administration, issue/return, reservation queue allocation and pickup, overdue fine assessment, and waiver handling.
+- **Administrator:** live dashboard, staff account creation and status management, password reset, activity logs, and system settings.
 
-| Workstream | Implementation status | Final verification still required |
+The stack is React/Vite, Flask/Python, MongoDB Atlas through PyMongo, and a REST/JSON API. Backend code is organized into models, repositories, services, and routes. The browser communicates with Flask and does not connect directly to MongoDB.
+
+## 2. Automated verification completed
+
+The current branch head is `950bca93a5e0a8820940f475db40f1be1722ee8e`.
+
+| Check | Result | Evidence |
 |---|---|---|
-| MongoDB Atlas foundation | 12 domain collections, validators and indexes defined | Confirm clean setup and Atlas data integrity |
-| Authentication and RBAC | Student registration, shared login, session restore/logout, role checks | Full role-boundary regression |
-| Administrator provisioning | First-admin CLI, staff creation, account activation/deactivation | Full administrator workflow regression |
-| Student catalogue | Live search, category filter, details, availability and reservations | Browser workflow and edge cases |
-| Student circulation | Live dashboard, loans/history, fines and book reservations | Complete student lifecycle |
-| Student entry booking | Browse future slots, book, view history, cancel | Capacity and time-window checks |
-| Reception | Slot roster, attendance check-in/no-show and cash fine payments | Reception role regression |
-| Librarian catalogue | Create/edit titles and physical copies | Data validation and copy lifecycle |
-| Librarian circulation | Issue/return, overdue tracking and fine handling | End-to-end loan/fine flow |
-| Reservation queue | FIFO allocation, pickup hold, pickup fulfillment into a loan | Full reservation lifecycle |
-| Librarian member directory | Live active student lookup and borrowing counts | Privacy/access checks |
-| Entry-slot administration | Create, open, close and cancel future slots | Timezone/capacity checks |
-| Administrator dashboard | Live counts, borrowing trend, category distribution and recent audit events | Validate aggregation against records |
-| Audit logs | Real mutation events and staff/admin query | Confirm audit coverage |
-| System settings | Persistent loan duration and daily fine rate | Confirm settings affect new transactions |
-| Demo data | Idempotent seed script for library, books, copies and future slots | Run once in development DB |
-| Documentation | README, API contract, account provisioning and demo-data guide updated | Final code/documentation consistency review |
+| Backend automated tests | **Passed: 66 tests** | GitHub Actions run on the current branch head, 29 Nov 2026 |
+| Frontend ESLint | **Passed** | GitHub Actions frontend checks, commit `fd5fdc11` |
+| Frontend production build | **Passed** | Same frontend checks, commit `fd5fdc11` |
 
-Implementation status means code has been added; it does not mean the final integrated version has passed the release test suite.
+The seven commits after `fd5fdc11` changed backend tests and documentation only; no frontend source or workflow files changed after the successful frontend check. The backend test workflow was also successful on the current branch head.
 
-## 3. Remaining release work
+Automated CI results do not replace a manual browser-based end-to-end demonstration.
 
-1. Finish any remaining UI/API gaps and ensure every role has working navigation.
-2. Review all new backend and frontend changes for API contract mismatches and React lint issues.
-3. Complete backend and frontend regression tests after feature work is frozen.
-4. Seed the development database with demonstration catalogue records and create student accounts through the UI.
-5. Execute the full student → librarian → reception → administrator demonstration sequence.
-6. Review security boundaries, audit coverage, error handling, setup instructions and known limitations.
-7. Freeze features; only fix release-blocking defects before submission.
+## 3. Final manual verification still required
 
-## 6. Security review findings
+Before submission, use a separate development database and verify:
 
-- Current session authentication uses HttpOnly cookies and a strict CORS allowlist, with SameSite=Lax by default.
+1. Student registration, login, session restoration and logout.
+2. Student catalogue search, availability, entry booking and cancellation.
+3. Librarian creation/editing of titles and copies, issue and return.
+4. Reservation queue order, allocation, pickup, and expiry.
+5. Fine assessment, partial/full cash payment, and waiver.
+6. Reception check-in/no-show and cash payment.
+7. Administrator staff creation, activation/deactivation, password reset, audit logs and settings.
+8. Correct access restrictions when a user attempts to open another role's pages or endpoints.
+
+The demonstration seeder is additive and idempotent. It creates one demo location, ten computer-science titles, twenty copies and six future entry slots. It does not create user accounts. Run it only after confirming that the local environment points to the development database. Create student accounts through the registration page.
+
+## 4. Security and operational limitations
+
+- Passwords are stored as Werkzeug password hashes.
+- Session authentication uses HttpOnly cookies; role authorization is enforced by the backend.
+- CORS uses an explicit origin allowlist. Member-facing responses do not expose password hashes.
 - A dedicated CSRF-token mechanism is not implemented. Do not deploy this academic branch for real institutional use until CSRF protection is added and HTTPS-only Secure cookies are configured (`SESSION_COOKIE_SECURE=1`).
-- The current application is an academic demonstrator; production deployment also requires institutional privacy/security review, monitoring, backups and operational ownership.
+- Reservation pickup-hold expiry is handled lazily when relevant reservation endpoints are used; there is no background scheduler.
+- Cash payments are recorded in the system; no external payment gateway is integrated.
+- The system is an academic demonstrator, not an approved institutional production deployment. A real pilot requires institutional privacy/security review, production hosting, monitoring, backups and recovery, accessibility checks, and operational ownership.
 
-## 4. Quality and safety gates
+## 5. Release rules
 
+- Keep `main` and the original feature branches unchanged until the team explicitly reviews and approves integration.
 - Never commit `.env`, Atlas credentials, passwords or private keys.
 - Use separate development and test databases. Do not run destructive tests against development or production data.
-- Derive user identity and role from authenticated server-side state.
-- Enforce slot capacity atomically in MongoDB.
-- Preserve physical-copy and loan state consistency through issue, return and reservation pickup.
-- Never display sample metrics as live system data.
-- Keep `main` unchanged until review and explicit merge approval.
-- A feature is release-ready only after its executable tests and end-to-end workflow pass.
-
-## 5. Academic pilot limitations
-
-This is an academic demonstrator, not an approved institutional production deployment. A real SRH pilot additionally requires institutional ownership, privacy/security review, production hosting, monitoring, backups and recovery, accessibility checks, support ownership and any required integration approvals.
+- After the manual verification sequence, freeze features and make only release-blocking fixes.
+- The final project report must describe implemented and verified behavior accurately and must identify the limitations above.
