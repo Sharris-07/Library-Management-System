@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: library-management-system-demo
+    runtime: python
+    plan: free
+    buildCommand: >-
+      python -m pip install -r backend/requirements.txt &&
+      npm ci --prefix frontend-react &&
+      npm run build --prefix frontend-react
+    startCommand: cd backend && gunicorn --bind 0.0.0.0:$PORT run:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: FLASK_DEBUG
+        value: "0"
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: library_management_demo
+      - key: MONGODB_SERVER_SELECTION_TIMEOUT_MS
+        value: "10000"
+      - key: SESSION_COOKIE_SECURE
+        value: "1"
+      - key: SESSION_COOKIE_SAMESITE
+        value: Lax
+      - key: SESSION_LIFETIME_MINUTES
+        value: "60"
